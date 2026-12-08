@@ -30,6 +30,24 @@ From code after 0a7025b, the list has three levels instead of two. The figures c
 | `medium`, needs reading: a cited §, ledd or item is missing | 603 | about 33% (17 of 52) |
 | `low` | 12,129 | not checked |
 
+## Checking the medium issues with a free model
+
+`tools/read/check.py` gives each medium issue to a free OpenRouter model (`meta/muse-ember-1.1:free`) twice, with
+two different prompts, and keeps the two verdicts. To test it, it first read the 150 issues Claude checked above
+(`--calibrate`). Of those, 49 are medium under today's code:
+
+| Model's two readings | Medium issues | Claude says real |
+|---|---|---|
+| both real (**confirmed**) | 16 | 15 |
+| one real, one not (**split**) | 9 | 6 |
+| neither real (**rejected**) | 24 | 3 |
+
+- **Confirmed issues mostly hold up.** But the test set has more real issues (49%) than the medium list as a whole
+  (24–33%). On the whole list, expect roughly 8 to 9 of 10 confirmed issues to be real.
+- **The rule misses real issues.** Requiring both readings lets about a third of the real ones go (9 of 24). Split
+  issues are about as likely real as not, so they stay listed as split, not dropped.
+- On all 150 issues, the first reading agrees with Claude 128 times; the second, 118.
+
 ## By type, last two checks together (100 issues)
 
 | Issue | Real | Range (95%) |
