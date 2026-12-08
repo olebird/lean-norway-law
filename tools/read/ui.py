@@ -4,7 +4,8 @@
   python3 tools/read/ui.py --selftest    # checks the key file handling and the request guard
 
 The key goes to .env (gitignored, mode 600) as OPENROUTER_API_KEY. The page only ever sees it masked.
-Spend and limit come from OpenRouter's GET /api/v1/key. Progress comes from out/read/progress.json, which the
+The model goes to .env as OPENROUTER_MODEL (DEFAULT_MODEL until changed); the runner reads both from there.
+Spend, limit and the free-model daily count come from OpenRouter's GET /api/v1/key, prices from GET /api/v1/models. Progress comes from out/read/progress.json, which the
 reading runner (lane D, tools/read/run.py) rewrites as it goes:
 
   {"state": "running" | "done" | "stopped" | "error", "total": 94753, "done": 1200,
@@ -22,29 +23,30 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 ENV = os.path.join(ROOT, ".env")
 PROGRESS = os.path.join(ROOT, "out", "read", "progress.json")
 RUNNER = os.path.join(ROOT, "tools", "read", "run.py")
-NAME = "OPENROUTER_API_KEY"
+KEY, MODEL = "OPENROUTER_API_KEY", "OPENROUTER_MODEL"
+DEFAULT_MODEL = "meta/muse-ember-1.1:free"
 TOKEN = secrets.token_urlsafe(24)
-state = {"proc": None, "info": None, "info_at": 0.0, "run": None}
+state = {"proc": None, "info": None, "info_at": 0.0, "run": None, "models": None, "models_at": 0.0}
 
 
-def read_key(path=ENV):
+def read_env(name, path=ENV):
     try:
         for line in open(path, encoding="utf-8"):
-            if line.startswith(NAME + "="):
+            if line.startswith(name + "="):
                 return line.split("=", 1)[1].strip().strip('"') or None
     except FileNotFoundError:
         pass
     return None
 
 
-def write_key(key, path=ENV):
-    """Set, replace or (key=None) remove the key line, keeping other lines; the file stays owner-only."""
+def write_env(name, value, path=ENV):
+    """Set, replace or (value=None) remove one line, keeping the others; the file stays owner-only."""
     try:
-        lines = [l for l in open(path, encoding="utf-8").read().splitlines() if not l.startswith(NAME + "=")]
+        lines = [l for l in open(path, encoding="utf-8").read().splitlines() if not l.startswith(name + "=")]
     except FileNotFoundError:
         lines = []
-    if key:
-        lines.append(f"{NAME}={key}")
+    if value:
+        lines.append(f"{name}={value}")
     fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
     with os.fdopen(fd, "w", encoding="utf-8") as f:
         f.write("\n".join(lines) + ("\n" if lines else ""))
@@ -63,13 +65,30 @@ def key_info(key):
             d = json.load(r).get("data", {})
     except urllib.error.HTTPError as e:
         raise ValueError("OpenRouter rejected this key" if e.code in (401, 403) else f"OpenRouter answered {e.code}")
-    except (urllib.error.URLError, TimeoutError) as e:
+    except (urllib.error.URLError, OSError, ValueError) as e:  # network down, TLS, dropped connection, non-JSON answer
         raise ValueError(f"Could not reach OpenRouter ({getattr(e, 'reason', e)})")
-    return {k: d.get(k) for k in ("label", "usage", "usage_daily", "limit", "limit_remaining", "limit_reset")}
+    return {k: d.get(k) for k in ("label", "usage", "usage_daily", "limit", "limit_remaining", "limit_reset",
+                                  "free_model_daily_requests")}
+
+
+def models():
+    """OpenRouter's public model list with prices in USD per token, cached for an hour; [] when unreachable."""
+    if time.time() - state["models_at"] > 3600:
+        try:
+            with urllib.request.urlopen("https://openrouter.ai/api/v1/models", timeout=15) as r:
+                data = json.load(r)["data"]
+            state["models"] = sorted(({"id": m["id"], "name": m.get("name", ""),
+                                       "in": float(m["pricing"].get("prompt") or 0),
+                                       "out": float(m["pricing"].get("completion") or 0)} for m in data),
+                                     key=lambda m: m["id"])
+            state["models_at"] = time.time()
+        except (OSError, ValueError, KeyError):
+            pass
+    return state["models"] or []
 
 
 def status():
-    key = read_key()
+    key = read_env(KEY)
     k = {"saved": bool(key), "masked": mask(key) if key else None}
     if key and time.time() - state["info_at"] > 30:  # ponytail: one cached call per 30 s, the endpoint is rate limited
         try:
@@ -87,7 +106,7 @@ def status():
         pass  # mid-write: keep the last good read
     run = state["run"]
     p = state["proc"]
-    return {"key": k, "run": run, "runner": os.path.exists(RUNNER), "running": bool(p and p.poll() is None)}
+    return {"key": k, "model": read_env(MODEL) or DEFAULT_MODEL, "run": run, "runner": os.path.exists(RUNNER), "running": bool(p and p.poll() is None)}
 
 
 def allowed(headers, method, port):
@@ -116,9 +135,17 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(200, PAGE.replace("__TOKEN__", TOKEN), "text/html")
         if self.path == "/api/status":
             return self.send(200, status())
+        if self.path == "/api/models":
+            return self.send(200, models())
         self.send(404, {"error": "not found"})
 
     def do_POST(self):
+        try:
+            self.post()
+        except Exception as e:  # answer with the reason instead of dropping the connection
+            self.send(500, {"error": f"The local server hit an error: {e!r}"})
+
+    def post(self):
         if not allowed(self.headers, "POST", self.server.server_port):
             return self.send(403, {"error": "forbidden"})
         body = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"{}")
@@ -130,15 +157,23 @@ class Handler(BaseHTTPRequestHandler):
                 info = key_info(key)
             except ValueError as e:
                 return self.send(400, {"error": f"{e}. Nothing was saved."})
-            write_key(key)
+            write_env(KEY, key)
+            if not read_env(MODEL):
+                write_env(MODEL, DEFAULT_MODEL)
             state["info"], state["info_at"] = info, time.time()
+        elif self.path == "/api/model":
+            m = str(body.get("model", "")).strip()
+            known = {x["id"] for x in models()}
+            if not re.fullmatch(r"[\w.:/-]+", m) or (known and m not in known):
+                return self.send(400, {"error": f"OpenRouter has no model called {m!r}"})
+            write_env(MODEL, m)
         elif self.path == "/api/key/remove":
-            write_key(None)
+            write_env(KEY, None)
             state["info"], state["info_at"] = None, 0.0
         elif self.path == "/api/run/start":
             if not os.path.exists(RUNNER):
                 return self.send(400, {"error": "The reading runner (lane D) isn't built yet"})
-            if not read_key():
+            if not read_env(KEY):
                 return self.send(400, {"error": "Save a key first"})
             if not status()["running"]:
                 os.makedirs(os.path.dirname(PROGRESS), exist_ok=True)
@@ -184,6 +219,12 @@ code{overflow-wrap:anywhere}@media(prefers-reduced-motion:reduce){.bar i{transit
  <div id="keymsg" class="msg"></div>
  <p class="small">Saved to <code>.env</code> in the project, which git ignores. Set a credit limit on the key at openrouter.ai: the run stops when it is spent.</p>
 </section>
+<section><h2>Model</h2>
+ <form id="modelform" class="row" autocomplete="off"><input id="model" list="models" aria-label="OpenRouter model id" spellcheck="false" placeholder="Model id, e.g. anthropic/claude-sonnet-5.5">
+ <datalist id="models"></datalist><button type="submit">Use this model</button></form>
+ <div id="modelmsg" class="msg"></div>
+ <p id="modelinfo" class="small"></p>
+</section>
 <section><h2>Progress <span id="chip" class="chip">Not started</span></h2>
  <div id="bar" class="bar"><i id="fill"></i></div><div id="barline" class="small"></div>
  <div id="figs" class="figs"></div>
@@ -200,7 +241,14 @@ const n=x=>x==null?"–":Number(x).toLocaleString("en-US");
 const big=x=>x==null?"–":Intl.NumberFormat("en-US",{notation:"compact",maximumFractionDigits:1}).format(x);
 const usd=x=>x==null?"–":"$"+Number(x).toFixed(2);
 const el=(tag,text,cls)=>{const e=document.createElement(tag);e.textContent=text;if(cls)e.className=cls;return e};
-async function call(path,body){const r=await fetch(path,{method:"POST",headers:{"Content-Type":"application/json","X-Token":T},body:JSON.stringify(body||{})});const j=await r.json();if(!r.ok)throw new Error(j.error||"Failed");return j}
+async function call(path,body){let r;try{r=await fetch(path,{method:"POST",headers:{"Content-Type":"application/json","X-Token":T},body:JSON.stringify(body||{})})}catch(e){throw new Error("The page's server isn't running. In Terminal, in the project folder, run: python3 tools/read/ui.py")}const j=await r.json();if(!r.ok)throw new Error(j.error||"Failed");return j}
+let MODELS={},modelShown=false;
+const price=m=>m.in===0&&m.out===0?"free":`$${(m.in*1e6).toFixed(2)} in / $${(m.out*1e6).toFixed(2)} out per million tokens`;
+function modelLine(s){const id=s.model,m=MODELS[id],f=s.key.free_model_daily_requests;
+ let t=`Using ${id}${m&&m.name?` (${m.name})`:""}. `;
+ if(id.endsWith(":free"))t+=`Free, but OpenRouter allows 20 requests a minute and 50 a day (1,000 a day once you have bought $10 of credits).${f?` Today: ${n(f.used)} of ${n(f.limit)} used.`:""}`;
+ else if(m)t+=`${price(m)}. A full run (about 60M tokens in, 6M out: a rough guess) would cost about ${usd(m.in*60e6+m.out*6e6)}.`;
+ return t}
 function msg(id,text,bad){$(id).textContent=text;$(id).className="msg"+(bad?" bad":"")}
 function eta(run){if(!run.started||!run.done||!run.total||run.state!=="running")return"";const s=(Date.now()-Date.parse(run.started))/1000,left=s/run.done*(run.total-run.done);
  return left<3600?` · about ${Math.ceil(left/60)} min left`:` · about ${(left/3600).toFixed(1)} h left`}
@@ -212,6 +260,8 @@ function render(s){
  if(k.saved&&!k.error&&k.usage!=null){const lim=k.limit,pct=lim?Math.min(100,k.usage/lim*100):0;
   if(lim){const b=el("div","","bar");const i=el("i","");i.style.width=pct+"%";b.append(i);sp.append(b)}
   sp.append(el("div",`Spent ${usd(k.usage)}${lim?` of ${usd(lim)} limit (${usd(k.limit_remaining)} left${k.limit_reset?", resets "+k.limit_reset:""})`:" · no limit set on this key"}${k.usage_daily!=null?` · today ${usd(k.usage_daily)}`:""}`,"small"))}
+ if(!modelShown){$("model").value=s.model;modelShown=true}
+ $("modelinfo").textContent=modelLine(s);
  const run=s.run;let st=s.running?"running":run?run.state:"idle";
  if(st==="running"&&!s.running&&Date.now()-Date.parse(run.updated)>120000)st="stalled";
  $("chip").textContent={running:"Running",done:"Done",stopped:"Stopped",error:"Error",idle:"Not started",stalled:"No update for 2+ min"}[st]||st;$("chip").className="chip "+st;
@@ -228,6 +278,9 @@ function render(s){
 async function poll(){try{render(await (await fetch("/api/status",{cache:"no-store"})).json())}catch(e){msg("runmsg","Lost contact with the local server. Is ui.py still running?",true)}}
 $("keyform").addEventListener("submit",async e=>{e.preventDefault();const v=$("key").value.trim();if(!v)return;msg("keymsg","Checking with OpenRouter…");
  try{render(await call("/api/key",{key:v}));$("key").value="";msg("keymsg","Saved. OpenRouter accepted the key.")}catch(err){msg("keymsg",err.message,true)}});
+$("modelform").addEventListener("submit",async e=>{e.preventDefault();try{render(await call("/api/model",{model:$("model").value.trim()}));msg("modelmsg","Saved. The reading run will use this model.")}catch(err){msg("modelmsg",err.message,true)}});
+fetch("/api/models").then(r=>r.json()).then(list=>{MODELS=Object.fromEntries(list.map(m=>[m.id,m]));
+ $("models").replaceChildren(...list.map(m=>{const o=document.createElement("option");o.value=m.id;o.label=`${m.name} · ${price(m)}`;return o}));poll()}).catch(()=>{});
 $("remove").addEventListener("click",async()=>{try{render(await call("/api/key/remove"));msg("keymsg","Key removed from .env.")}catch(err){msg("keymsg",err.message,true)}});
 $("start").addEventListener("click",async()=>{try{render(await call("/api/run/start"));msg("runmsg","Started.")}catch(err){msg("runmsg",err.message,true)}});
 $("stop").addEventListener("click",async()=>{try{render(await call("/api/run/stop"));msg("runmsg","Stopping…")}catch(err){msg("runmsg",err.message,true)}});
@@ -240,12 +293,14 @@ def selftest():
     import tempfile
     p = os.path.join(tempfile.mkdtemp(), ".env")
     open(p, "w").write("OTHER=1\n")
-    write_key("sk-or-v1-aaaaaaaaaaaaaaaaaaaa", p)
-    write_key("sk-or-v1-bbbbbbbbbbbbbbbbbbbb", p)
-    assert read_key(p) == "sk-or-v1-bbbbbbbbbbbbbbbbbbbb" and open(p).read().count(NAME) == 1, "replace"
+    write_env(KEY, "sk-or-v1-aaaaaaaaaaaaaaaaaaaa", p)
+    write_env(KEY, "sk-or-v1-bbbbbbbbbbbbbbbbbbbb", p)
+    assert read_env(KEY, p) == "sk-or-v1-bbbbbbbbbbbbbbbbbbbb" and open(p).read().count(KEY) == 1, "replace"
     assert "OTHER=1" in open(p).read() and oct(os.stat(p).st_mode & 0o777) == "0o600", "keeps lines, owner-only"
-    write_key(None, p)
-    assert read_key(p) is None and open(p).read() == "OTHER=1\n", "remove"
+    write_env(KEY, None, p)
+    assert read_env(KEY, p) is None and open(p).read() == "OTHER=1\n", "remove"
+    write_env(MODEL, "a/b:free", p); write_env(KEY, "sk-or-v1-cccccccccccccccccccc", p)
+    assert read_env(MODEL, p) == "a/b:free" and read_env(KEY, p).endswith("cccc"), "two settings side by side"
     assert mask("sk-or-v1-bbbbbbbbbbbbbbbbbbbb") == "sk-or-v1-…bbbb"
     assert allowed({"Host": "127.0.0.1:8765"}, "GET", 8765) and not allowed({"Host": "evil.test:8765"}, "GET", 8765)
     assert not allowed({"Host": "127.0.0.1:8765"}, "POST", 8765) and allowed({"Host": "localhost:8765", "X-Token": TOKEN}, "POST", 8765)

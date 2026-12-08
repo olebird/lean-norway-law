@@ -118,7 +118,7 @@ Join B's raw references to A's structure and run the mechanical checks:
   - Prompts for fault reading.
   - A second, independent reading that confirms each fault.
   - Triage that keeps a reference fault only if the text relies on the missing provision.
-  - The runner is `tools/read/run.py`. It reads `OPENROUTER_API_KEY` from `.env` and rewrites `out/read/progress.json` as it goes (atomically: temp file, then `os.replace`), in the shape set out in the docstring of `tools/read/ui.py`. That page (`python3 tools/read/ui.py`) holds the key and shows the progress.
+  - The runner is `tools/read/run.py`. It reads `OPENROUTER_API_KEY` and `OPENROUTER_MODEL` (default `meta/muse-ember-1.1:free`) from `.env` and rewrites `out/read/progress.json` as it goes (atomically: temp file, then `os.replace`), in the shape set out in the docstring of `tools/read/ui.py`. That page (`python3 tools/read/ui.py`) holds the key and shows the progress.
 - **Done when:** precision and recall are measured on an eval set of about 100 hand-labelled §.
 - **Wait for A before the full corpus run.** Fault locations depend on A's ledd positions, so running early means paying for the reading twice.
 
