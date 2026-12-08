@@ -155,6 +155,7 @@ STOP_NAME = {"særloven", "særlova", "hovedloven", "underloven", "modelloven", 
 
 
 TITLE = {}  # act id -> title, filled by load_titles
+TITLE_START = {}  # first four words of a lower-cased title -> [(title, act id)], filled by load_titles
 
 
 def load_titles(path):
@@ -165,6 +166,9 @@ def load_titles(path):
         for line in fh:
             row = json.loads(line)
             TITLE[row["id"]] = row["title"]
+            tl = " ".join(row["title"].lower().split())
+            if re.match(r"(lov|forskrift) om ", tl):
+                TITLE_START.setdefault(" ".join(tl.split()[:4]), []).append((tl, row["id"]))
             for n in row["names"]:
                 n = re.sub(r"\s*\(.*?\)\s*", "", n).strip().lower()
                 if n:
@@ -338,6 +342,15 @@ class Doc:
         if m:
             ids = self.pick(lookup(self.titles, m.group(2)), m.group(2))
             return m.end() + 1, ({"act": ids} if isinstance(ids, str) else {"act": None, "name": m.group(2)})
+        m = re.match(r"(?:lov|forskrift) om ", t[p:p + 14], I)
+        if m and not re.search(r"(?<!\w)(?:gi|gir|gis|gje|gjev|gjeve|fastsette|fastsetje|fastset|fastsetter|utferdige|ny|nye|"
+                               r"egen|eiga|eigen|særskilt|særskild|nærmere|nærare|utfyllende|utfyllande) $", t[max(0, p - 30):p], I):  # "§ 6 nr. 4 i lov om krigspensjonering for hjemmestyrkepersonell og sivilpersoner"
+            low = t[p:p + 300].lower()
+            hits = [(tl, i) for tl, i in TITLE_START.get(" ".join(low.split()[:4]), [])
+                    if low.startswith(tl) and not re.match(r"\w", low[len(tl):len(tl) + 1])]
+            if hits:
+                tl, i = max(hits, key=lambda x: len(x[0]))
+                return p + len(tl), {"act": i}
         m = NAME_RE.match(t, p)
         if m and t[p - 1:p] == "(" and t[m.end():m.end() + 1] == ")" and \
                 re.search(rf"(?:{DATE_RE.pattern}|lov om|forskrift om)[^§.;:]*\($", t[max(0, p - 200):p], I):
@@ -347,7 +360,7 @@ class Doc:
             pw = re.search(r"(\w+) $", t[max(0, p - 25):p])
             if pw and lookup(self.titles, pw.group(1) + " " + name):
                 name = pw.group(1) + " " + name  # "psykisk helsevernloven"
-            mf = FOR_TIL.search(t, max(0, p - 70), p)
+            mf = FOR_TIL.search(t, max(0, p - 130), p)
             if mf and mf.group(3):  # "forskrift 23. november 2016 nr. 1360 til skatteforvaltningsloven § 7-3-4"
                 d, mon, y, nr = mf.group(1, 2, 3, 4)
                 return m.end(), {"act": f"forskrift/{y}-{MONTHS[mon[:3].lower()]:02d}-{int(d):02d}" + (f"-{nr}" if nr else "")}
@@ -368,7 +381,8 @@ class Doc:
         return None
 
 
-FOR_TIL = re.compile(rf"forskrift(?:en)?(?: (\d{{1,2}})\.? {MONTH}\.? (\d{{4}})(?: nr\.? ?(\d+))?)? til $", I)
+FOR_TIL = re.compile(rf"forskrift(?:en)?(?: (\d{{1,2}})\.? {MONTH}\.? (\d{{4}})(?: nr\.? ?(\d+))?)?"
+                     r"(?: (?:til|om) (?:utfylling|gjennomføring)(?: og (?:utfylling|gjennomføring))?(?: mv\.| m\.v\.)? av| til) $", I)
 LOV_OM = re.compile(r"(lov|lova|loven|forskrift|forskrifta|forskriften) om [^§;:()]{2,150}?\((\w[\w -]*?(?:loven|lova|forskriften|forskrifta))\)", I)
 NEXT = re.compile(r" (?:§|kapittel |kap\. )")
 TAIL = re.compile(rf"(?:(?>{SEP}|§§? ?|\d+[A-Z]?(?:-\d+[A-Z]?)*|[IVXL]+|{ORD}|leddet|ledd|punktum|bokstav(?:ene)?|nr\.?| |[a-zæøå](?![\w])))*? i ", I)
@@ -481,7 +495,8 @@ class Scan:
         if alt is not None:
             target["path"], target["punktum"] = "/".join(alt.path), alt.punktum
         if (para or "").startswith("§"):
-            tgt = self.place_act(tgt, target, span, para, end_para)
+            paths = [target["path"]] + (["/".join(alt.end[0])] if alt is not None and alt.end and not end_para else [])
+            tgt = self.place_act(tgt, target, span, para, end_para, paths)
         m = re.fullmatch(r"(§\d+(?:-\d+)*) ?([a-zæø])", para or "")
         xs = d.paras_l if target["act"] == d.act else PARAS.get(target["act"])
         bok = []
@@ -517,7 +532,17 @@ class Scan:
         d.rows.append({"from": {"act": d.act, "xml_id": self.b.xml_id}, "raw": raw,
                        "source": src, "href": href, "target": target, "outcome": None, "_span": span})
 
-    def place_act(self, tgt, target, span, para, end_para):
+    def fit_paths(self, act, para, paths):
+        """fits() for each non-empty path, reading "§ 4 c" as § 4 bokstav c where act has no § 4c."""
+        if not act:
+            return []
+        m = re.fullmatch(r"(§\d+(?:-\d+)*) ?([a-zæø])", para.lower())
+        xs = self.doc.paras_l if act == self.doc.act else PARAS.get(act, ())
+        if m and para.lower() not in xs and m.group(1) in xs:
+            para, paths = m.group(1), ["/".join([f"bokstav-{m.group(2)}"] + ([x] if x else [])) for x in paths]
+        return [fits(act, para, x) for x in paths if x]
+
+    def place_act(self, tgt, target, span, para, end_para, paths=()):
         """The act a '§ N' row means where the words leave it open; sets target['act'] and returns the act dict."""
         d, t, p = self.doc, self.t, para.lower()
         ends = [x.lower() for x in (para, end_para) if x]
@@ -525,6 +550,17 @@ class Scan:
         if tgt.get("weak") and target["act"] != d.act and xs and any(x not in xs for x in ends) and all(x in d.paras_l for x in ends):
             target["act"] = d.act  # Lovdata carried skatteloven onto a bare "§ 3-8" only this act has
             return {"act": "."}
+        if tgt.get("weak") and not end_para:
+            mine = self.fit_paths(d.act, para, paths)
+            if target["act"] != d.act and False in self.fit_paths(target["act"], para, paths) and mine and all(mine):
+                target["act"] = d.act  # "§ 29 annet ledd nr. 1 til 16" linked to the law, whose § 29 has no list
+                return {"act": "."}
+            if target["act"] == d.act and not tgt.get("this") and False in mine:
+                for o in (d.last_fors, d.last_lov):  # "forskrift … nr. 1408 om … <a>§ 3</a> bokstav a" linked to this act
+                    r = self.fit_paths(o, para, paths)
+                    if o and r and all(r):
+                        target["act"] = o
+                        return {"act": o}
         if tgt.get("byname") and (target["act"] or "").split("/")[-1][:10] > d.act.split("/")[-1][:10]:
             for h in d.hjemmel:  # a 1997 regulation's "skatteloven §§ 19 e": the 1911 act its hjemmel cites at § 19
                 ph = parse_href(h)
@@ -660,10 +696,13 @@ class Scan:
 
     def link(self, s, e, h):
         t, parsed = self.t, parse_href(h)
-        if parsed is None:
-            return e
+        if parsed is None or t[s:e].lower() == "i":
+            return e  # nynorsk "og <a>i</a> tillegg" linked as ledd i
         act, para, hpath, hpkt, unit = parsed
         A, w, n0 = {"act": act}, self.span_act.get(s), len(self.doc.rows)
+        mg = GEN_RE.match(t[s:e])
+        if not w and mg and act == self.doc.act and not act.startswith(kind_word(mg.group(1)) + "/"):
+            w = {"act": self.doc.word_act(mg.group(1)), "word": kind_word(mg.group(1))}  # "<a>lovens § 3</a>" linked to this forskrift
         tail = self.tail_act(e) if (para or unit) and not w else None
         if tail:
             w = tail[0]
@@ -715,7 +754,8 @@ class Scan:
         mw = re.search(rf"§§? ?({PARA})", lt)
         if mw and para.startswith("§"):
             wp = norm_para(mw.group(1))
-            if not (wp.lower().startswith(para.lower()) or para.lower().startswith(wp.lower())):
+            if not (wp.lower().startswith(para.lower()) or para.lower().startswith(wp.lower())) or \
+                    len(wp) > len(para) and wp.lower() in PARAS.get(act, ()):  # "<a>§ 2a bokstav b</a>" linked to § 2
                 para, hpath, hpkt = wp, [], None  # "<a>§ 4-3</a>" linked to §4-2: the words win
         m = re.search(rf"§§? ?{PARA}", lt) or re.match(PARA, lt)
         q0, end = (s + m.end() if m else s), e
@@ -985,16 +1025,73 @@ class Scan:
 
 PARAS = {}  # act id -> its § names, lower-cased, over the whole corpus the file sits in (filled by scan_doc)
 PARAS_ROOT = [None]
+FILES = {}  # act id -> its XML file in that corpus
+SHAPES = {}  # act id -> {§ name lower-cased: [list items in each ledd]}, read on demand
+LEDD_CLASS = ("legalP", "numberedLegalP")
+
+
+def shape_of(root):
+    """{§ name: [number of list items in each ledd]} for one act; a § with no ledd elements counts as one ledd."""
+    out = {}
+    for art in root.iter("article"):
+        if art.get("class") not in ("legalArticle", "futureLegalArticle"):
+            continue
+        ledds = []
+
+        def walk(e, acc, stop):
+            for c in e:
+                if c.tag == "article" and c.get("class") in stop:
+                    continue
+                if c.tag == "li":
+                    acc.append(c)
+                elif c.tag == "article" and c.get("class") in LEDD_CLASS and acc is ledds:
+                    ledds.append(c)
+                else:
+                    walk(c, acc, stop)
+
+        walk(art, ledds, ("legalArticle", "futureLegalArticle", "listArticle"))
+        ledds = [x for x in ledds if x.tag == "article"]
+        counts = []
+        for l in ledds or [art]:
+            items = []
+            walk(l, items, LEDD_CLASS + ("listArticle", "legalArticle", "futureLegalArticle"))
+            counts.append(len(items))
+        out[(art.get("data-name") or "").lower()] = counts
+    return out
+
+
+def fits(act, para, path):
+    """Whether act's § para has the ledd and list item path names: True, False, or None if the § is unknown."""
+    if not act or act not in FILES and act not in SHAPES:
+        return None
+    if act not in SHAPES:
+        SHAPES[act] = shape_of(ET.parse(FILES[act]).getroot())
+    sh = SHAPES[act].get(para.lower())
+    if sh is None:
+        return None
+    ledd = item = None
+    for seg in (path or "").split("/"):
+        k, _, v = seg.partition("-")
+        if k == "ledd" and v.isdigit():
+            ledd = int(v)
+        elif k in ("nr", "bokstav") and item is None:
+            item = int(v) if v.isdigit() else ord(v[0]) - 96 if v.isalpha() and len(v) == 1 else None
+    if ledd and ledd > len(sh):
+        return False
+    if item:
+        return item <= (sh[ledd - 1] if ledd else max(sh))
+    return True
 ART_RE = re.compile(r'class="(?:legalArticle|futureLegalArticle)" data-lovdata-URL="[A-Z]+/([a-z]+/[^/"]+)/[^"]*" data-name="([^"]+)"')
 
 
 def load_paras(root):
     """Every act's § names in the corpus at root (corpus/<collection>/<kind>/<file>.xml); about half a second."""
-    PARAS.clear()
+    PARAS.clear(), FILES.clear(), SHAPES.clear()
     for f in glob.glob(os.path.join(root, "*", "*", "*.xml")):
         with open(f, encoding="utf-8") as fh:
             for a, p in ART_RE.findall(fh.read()):
                 PARAS.setdefault(a, set()).add(p.lower())
+                FILES.setdefault(a, f)
     PARAS_ROOT[0] = root
 
 
