@@ -3,12 +3,10 @@
 Norwegian law in force (lover and sentrale forskrifter), written in Lean 4, so that a proof checker can show where the
 text fails: broken references, invalid hjemmel, numbering faults, outdated bodies, and logic faults.
 
-**Status:** Phase 0 is done (contract, corpus measurement, fixtures). The work is split into parallel lanes in [PLAN.md](PLAN.md).
-
 | File | What |
 |---|---|
-| [PLAN.md](PLAN.md) | phases, parallel lanes, done checks |
-| [SCHEMA.md](SCHEMA.md) | the data contract every lane writes to |
+| [PLAN.md](PLAN.md) | how the work is organised |
+| [SCHEMA.md](SCHEMA.md) | the data formats the tools share |
 | [REPORT.md](REPORT.md) | corpus numbers and what Lovdata's markup gives |
 | [fixtures/](fixtures/) | seven documents with their expected structure |
 | `data/titles.jsonl` | short titles and abbreviations mapped to Lovdata IDs |
@@ -21,6 +19,9 @@ tools/fetch_corpus.sh                       # Lovdata open data into corpus/ (no
 python3 tools/measure_corpus.py             # corpus counts
 python3 tools/build_titles.py > data/titles.jsonl
 python3 tools/check_fixtures.py             # fixtures match SCHEMA.md
+python3 tools/parse_lovdata.py corpus --out out     # structure of every act
+python3 tools/refs_no.py corpus -o out/refs.jsonl   # references found in the text
+python3 tools/read/ui.py                    # page for the OpenRouter key and the AI reading's progress
 lake build                                  # Lean 4.35, core only
 ```
 
