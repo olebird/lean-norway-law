@@ -1,0 +1,147 @@
+# Schema: the contract between the lanes
+
+Every lane reads and writes these files. Change this file only through the integration owner (see PLAN.md); a lane
+that needs a change asks for it and does not edit it.
+
+All files are JSON Lines, UTF-8, one object per line. `null` means "does not apply", never "unknown".
+
+## 1. Identifiers
+
+| Thing | Form | Example | Source in Lovdata's markup |
+|---|---|---|---|
+| Act (document) | Lovdata refid | `lov/2005-06-17-62`, `forskrift/2014-07-01-1019` | `<dd class="refid">`; link `href` before the first `/§` |
+| Unit (chapter, part, annex) | Lovdata `data-name` of the `section` | `kap2`, `kapIII`, `kap1.2`, `del1`, `delA`, `vedlegg1`, `regel3` | `<section class="section" data-name=…>` |
+| Paragraf | Lovdata `data-name` of the `legalArticle`, as written | `§3`, `§3-2`, `§3a`, `§3-2a`, `§5A-1`, `§1-2-1`, `a5` (Artikkel 5), `gdpr/a5` (embedded instrument) | `<article class="legalArticle" data-name=…>` |
+| Path inside a paragraf | segments joined by `/`, empty for the paragraf itself | `ledd-2`, `ledd-1/bokstav-a`, `ledd-3/nr-2/bokstav-b`, `ledd-2/avsnitt-1` | see 2 |
+
+A full location is `(act, para, path)`. Written out: `lov/1988-05-06-22 §4 ledd-2/avsnitt-2`.
+
+## 2. Path segments
+
+| Segment | Meaning | Markup | Cited as |
+|---|---|---|---|
+| `ledd-N` | the N-th ledd of the paragraf, counted by position (1-based) | a `legalP` or `numberedLegalP` that is a direct child of the `legalArticle` | "annet ledd", "(2)" |
+| `avsnitt-N` | the N-th paragraph inside a numbered ledd that has a heading, e.g. permitteringslønnsloven § 1 (2) | `legalP` inside a `numberedLegalP` | "(2) første punktum"? **open question**: how these are cited varies; resolve in lane B |
+| `nr-L` | list item with an arabic label | `<ol type="1">`, `<li data-name="3.">` | "nr. 3" |
+| `bokstav-L` | list item with a letter label | `<ol type="a">` | "bokstav c" |
+| `romertall-L` | list item with a roman label (`i`, `ii`, `IV`) | `<ol type="i">` or `type="I"` | "(ii)", "IV" |
+| `punkt-L` | list item of any other kind | `<ol>` with no known `type` | "punkt 2" |
+
+Rules:
+- **A `numberedLegalP` is a ledd.** Its `label` is `data-numerator`. If the numerator is not equal to the position,
+  that is a numbering fault candidate. Don't renumber it.
+- **A `leddfortsettelse` (`<p class="leddfortsettelse">`) is not a new ledd.** It is the ledd's words after its list, kept in `tail`.
+- **`<ol type>` tells a letter `i` from a roman `i`.** Don't guess from the label.
+- **A ledd whose whole text is `– – –` is elided by Lovdata.** It keeps its position and has status `elided`.
+- **Punktum (sentence) is not a path segment.** Lovdata's links sometimes go to `…/ledd/2/setning/1`, but v1
+  resolves those to the ledd and records the punktum number only on the reference (see 5).
+
+## 3. Status
+
+| Value | Meaning | How it is known |
+|---|---|---|
+| `inForce` | in force | default |
+| `repealed` | repealed, still present as a heading | `legalArticleTitle` is `(Opphevet)` or `(Oppheva)` |
+| `future` | adopted but not yet in force | `futureLegalArticle`, or the act's `dateInForce` is "Kongen bestemmer" with no date |
+| `elided` | text left out by Lovdata | text is `– – –` |
+
+Some acts drop repealed paragrafs completely. Valutalova (`lov/1950-07-14-10`) holds only §§ 4, 7, 8 and 10, and its
+`miscInformation` says the rest are repealed. A missing paragraf is therefore "absent", not "never existed", unless the
+act's own numbering shows it never existed. The resolver records `absent`, and the fault reading decides.
+
+## 4. `catalogue.jsonl`: one row per document (written by lane A)
+
+```json
+{"id": "lov/2005-06-17-62", "kind": "lov", "lang": "nb", "title": "Lov om arbeidsmiljø, …",
+ "names": ["aml", "arbeidsmiljøloven"], "status": "inForce", "date_in_force": "2006-01-01",
+ "ministry": ["Arbeids- og inkluderingsdepartementet"], "hjemmel": ["lov/2007-02-16-9/§11"],
+ "amending": false, "file": "gjeldende-lover/nl/nl-20050617-062.xml"}
+```
+
+- `kind`: `lov`, `forskrift`, `delegering`, `instruks` or `stortingsvedtak`, from the folder (`nl`, `sf`, `del`, `ins`, `stv`).
+- `lang`: `nb`, `nn` or `no`, from `<html lang>`.
+- `hjemmel`: the hrefs in `<dd class="basedOn">`, exactly as written.
+- `amending`: `true` when the document only changes other acts. Its `futureLegalArticle` rows stay under the amending
+  document in `structure.jsonl` with status `future` (fixture `lov/2010-12-17-84`). Lane A adds `"amends": "<act id>"`
+  to those rows when the markup names the target. The resolver uses them to tell `future` from `missingPara`.
+
+## 5. `structure.jsonl`: one row per node (written by lane A)
+
+```json
+{"act": "lov/1988-05-06-22", "unit": null, "para": "§4", "path": "ledd-2/avsnitt-2", "kind": "avsnitt",
+ "label": "2", "status": "inForce", "title": null, "text": "Utbetalingen etter § 3 tredje ledd skal …", "tail": null}
+```
+
+- `kind`: `kapittel`, `paragraf`, `ledd`, `avsnitt`, `nr`, `bokstav`, `romertall` or `punkt`.
+  - A `kapittel` row has `para: null` and `path: ""`, and its `label` is the unit's `data-name`.
+  - A `paragraf` row has `path: ""` and its `label` is the `data-name`.
+  - Other rows have the last path segment's label.
+- `unit`: the innermost enclosing unit's `data-name`. It is set on `kapittel` and `paragraf` rows, and `null` on rows inside a paragraf.
+- `title`: the heading of the paragraf or unit, or a numbered ledd's own heading, e.g. "(Arbeidstaker)" becomes `Arbeidstaker`.
+- `text`: the node's own words. It leaves out child nodes, lists, `changesToParent` (amendment notes), footnotes and
+  footnote markers. A numbered ledd's text has its `(N)` prefix removed.
+- `tail`: the `leddfortsettelse` words, or `null`.
+- Rows come in document order.
+
+## 6. `refs.jsonl`: one row per reference (lane B finds them, the integration owner resolves them)
+
+```json
+{"from": {"act": "lov/2005-06-17-62", "para": "§2-3", "path": "ledd-2/bokstav-g"},
+ "raw": "§ 4-6 fjerde ledd", "source": "link", "href": "lov/2005-06-17-62/§4-6",
+ "target": {"act": "lov/2005-06-17-62", "para": "§4-6", "path": "ledd-4", "punktum": null},
+ "outcome": "ok"}
+```
+
+- `source` says where the reference was found:
+  - `link`: Lovdata linked it. Lovdata linked 116k law and 127k regulation references in the body. The link gives the act and paragraf; lane B reads the "fjerde ledd bokstav a" that follows it.
+  - `text`: an unlinked reference that lane B found in the words.
+  - `hjemmel`: the document's `basedOn` header.
+- `outcome` is filled in by the resolver:
+
+| `outcome` | Meaning |
+|---|---|
+| `ok` | the target exists and is in force |
+| `missingAct` | no such document in the corpus |
+| `missingPara` | the document exists, the paragraf does not |
+| `missingSub` | the paragraf exists, the ledd, nr or bokstav does not |
+| `absent` | as `missingPara`, but the act is known to drop repealed paragrafs (see 3) |
+| `repealed` | the target exists with status `repealed` |
+| `future` | the target exists with status `future` |
+| `notInCorpus` | the target is a document that is not in the open data, e.g. an act repealed before 2001 or an EU act |
+| `ambiguous` | the name fits more than one document (see `data/titles.jsonl` `ambiguous`) |
+
+## 7. `faults.jsonl` (written by integration, lane D and lane E)
+
+```json
+{"id": "F000123", "family": "reference", "kind": "invalidHjemmel", "basis": "proved",
+ "act": "forskrift/2014-07-01-1019", "para": null, "path": "", "quote": "Hjemmel: lov 16. februar 2007 nr. 9 § 99",
+ "evidence": {"ref": "lov/2007-02-16-9/§99", "outcome": "missingPara"}, "note": null}
+```
+
+| `family` | `kind` |
+|---|---|
+| `reference` | `danglingRef`, `refToRepealed`, `refToFuture`, `wrongReference`, `invalidHjemmel` |
+| `numbering` | `duplicateDesignation`, `skippedDesignation`, `numeratorMismatch` |
+| `wording` | `draftingError` |
+| `logic` | `contradiction`, `circularDefinition`, `undefinedTerm`, `impossibleCondition`, `numbersDisagree`, `termTwoMeanings` |
+| `outdated` | `deadlinePassed`, `defunctBody`, `oldCountyName` |
+
+- `basis` says how the fault is known: `proved` (Lean's kernel checks it), `mechanical` (a fixed check, not proved) or `reading` (an LLM read it and a second reading confirmed it).
+- `quote` is the exact words the fault rests on.
+
+## 8. `rules.jsonl` (written by lane D)
+
+```json
+{"act": "lov/1988-05-06-22", "para": "§3", "path": "ledd-1", "norm": "plikt",
+ "who": "arbeidsgiver", "what": "betale permitteringslønn i arbeidsgiverperiode I",
+ "conditions": ["permittering"], "exceptions": [], "quote": "En arbeidsgiver har plikt til å betale …"}
+```
+
+`norm` is one of `plikt`, `forbud`, `adgang`, `kompetanse`, `rettighet`, `unntak`, `definisjon`, `straff` or `virkning`.
+
+## 9. Out of scope in v1
+
+- **Content of `vedlegg` units.** Annexes often hold EU acts or conventions as consolidated text, with
+  placeholder markers such as `► M7 ◄`. Lane A records the unit rows; checks and reading skip them.
+- **Embedded instruments** in a law: paragraf `data-name` with a prefix, e.g. `gdpr/a5` or `eøsl/a1`. They are recorded and not checked.
+- **`marginIdArticle` points**, e.g. "1.2.1." in technical regulations. They are recorded as `punkt` rows and not checked.

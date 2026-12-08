@@ -1,0 +1,4 @@
+corpus/
+out/
+.lake/
+__pycache__/
