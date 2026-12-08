@@ -1,6 +1,6 @@
 # Labelled references (lane B's done check)
 
-`candidates.csv` holds 220 reference strings from the corpus (211 drawn, 9 added from I1's check; see the end). Lane B passes when `tools/refs_no.py` gets at least
+`candidates.csv` holds 233 reference strings from the corpus (211 drawn, 22 added from I1's checks; see the end). Lane B passes when `tools/refs_no.py` gets at least
 95 % of them exactly right: `python3 tests/refs/check.py`.
 
 `make_candidates.py` drew them with fixed quotas per `bucket` (see the script). **Never rerun it over the labelled
@@ -81,7 +81,17 @@ These conventions take precedence over the rules above where the two differ:
 
 ## Rows added from I1's blind check (AI-checked, 2026-12-08)
 
-C212–C220 (bucket `I1`) are 9 parser misreads that an AI blind check of the resolver's issue list found. Their
-`expected` is I1's reading. 217 rows are scored in all. C215, C219 and C220 are known misses: the words alone don't
-decide them (Lovdata's href carries another act onto a bare § 5-1; "kapittel 3–19" reads as a range; whether
-petroleumsskatteloven has a § 3d). The resolver can settle C219 and C220 from the target act's structure.
+C212–C220 (bucket `I1`) are 9 parser misreads that an AI blind check of the resolver's issue list found;
+C221–C233 are 13 more from a second check. Their `expected` is I1's reading, except where noted below. 230 rows are
+scored in all.
+
+Known misses, where the words alone don't decide:
+- C215: Lovdata's href carries another act onto a bare "§ 5-1".
+- C219: "kapittel 3–19" reads as a range; the resolver can settle it from the target's sub-chapters.
+- C222: "§ 86 og § 87 første eller tredje ledd": the hrefs put the ledd on § 86, and both §§ exist.
+
+C220 passes since the parser reads the target act's § list (convention 7 for any act in the corpus).
+
+Labelled per convention 7, not I1's words (C230, C231): I1 wrote `ledd-1/bokstav-a` for "§ 10-42-3 a" and "§ 79
+bokstav a". The words name no ledd, so the label is `bokstav-a` alone. The resolver should accept a bokstav that the
+target holds in its first ledd.
