@@ -46,3 +46,23 @@ other, or they share at least half the words of the shorter one. Each gold issue
 - Recall = matched gold issues / gold issues.
 - Both are given for the first reading alone (`flagged`) and after the second reading (`confirmed`), and per stratum,
   with raw counts, because n is small.
+
+## Results, 2026-12-08 (model `meta/muse-ember-1.1:free`, prompts as committed)
+
+Full tables: `RESULTS.md`. After the second reading, on the 100 §:
+
+- **Precision 95 %** (21 of 22 issues it reported are in gold). The one false alarm (E037) calls a grading sentence
+  incomplete.
+- **Recall 58 %** (21 of 36) under the strict one-to-one rule above; **69 %** if one reported issue may cover several
+  gold issues in the same words. The difference is county lists: E060 names four old counties and the pipeline reports
+  them as one issue quoting all four.
+- **By family:** outdated body and county names 23 of 24 found; passed deadlines 1 of 5; logic 0 of 3; wording 0 of 3;
+  wrong reference 1 of 1. The pipeline is reliable on outdated names and weak on subtle slips in long §
+  (E092's 7 500 kg overlap, E094's fine of kr 4500, E100's "Spitsbergestraktaten") and on spent transitional dates.
+- **The second reading** removed 2 of 24 flagged issues: one false alarm (precision 92 % → 95 %) and one real passed
+  deadline (E087, which it took for a transitional rule).
+- **Random stratum** (the fair corpus estimate, small n): 3 gold issues, 2 reported, 1 right.
+
+**Side test, smaller batches:** the same 100 § read in batches of about 30k characters instead of 150k gave precision
+88 % and recall 64 % (67 % lenient), within the noise of n = 36, for about three times as many first-reading requests.
+The batch size stays at 150k. Output: `pipeline_30k.jsonl`.

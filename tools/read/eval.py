@@ -108,13 +108,14 @@ def overlap(a, b):
     return len(wa & wb) * 2 >= min(len(wa), len(wb))
 
 
-def matches(pred, gold):
-    """README's match rule: same item, same family, quotes overlap; each gold issue matches at most one prediction."""
+def matches(pred, gold, one_to_one=True):
+    """README's match rule: same item, same family, quotes overlap; each gold issue matches at most one prediction.
+    one_to_one=False lets one found issue cover several gold issues (four county names in one quote)."""
     used, tp = set(), 0
     for g in gold:
         for k, x in enumerate(pred):
             if k not in used and run.FAMILY[x["kind"]] == run.FAMILY[g["kind"]] and overlap(x["quote"], g["quote"]):
-                used.add(k)
+                used.add(k) if one_to_one else None
                 tp += 1
                 break
     return tp
@@ -135,7 +136,9 @@ def score():
     pct = lambda a, b: f"{100 * a / b:.0f} %" if b else "–"
     out = ["# Eval results (AI-checked)", "",
            "Labelled by Claude (two blind labellers and an adjudicator), not by a human. Match rule and strata: "
-           "README.md. TP = matched, FP = found but not in gold, FN = in gold but not found.", ""]
+           "README.md. TP = matched, FP = found but not in gold, FN = in gold but not found.", "",
+           "The labeller rows show agreement with the adjudicated gold, which was built from their union, so they are "
+           "not an independent measure; they are there to show how far two careful readers differ.", ""]
     for name, pr in preds.items():
         out += [f"## {name}", "", "| Stratum | § | Gold issues | Found | TP | FP | FN | Precision | Recall |",
                 "|---|---:|---:|---:|---:|---:|---:|---:|---:|"]
@@ -145,6 +148,19 @@ def score():
             f = sum(len(pr[i]) for i in ids)
             tp = sum(matches(pr[i], gold[i]["issues"]) for i in ids)
             out.append(f"| {st} | {len(ids)} | {g} | {f} | {tp} | {f - tp} | {g - tp} | {pct(tp, f)} | {pct(tp, g)} |")
+        loose = sum(matches(pr[i], gold[i]["issues"], False) for i in items)
+        fam = collections.Counter(run.FAMILY[g["kind"]] if g["kind"] not in ("deadlinePassed",) else "outdated: deadlines"
+                                  for i in items for g in gold[i]["issues"])
+        got = collections.Counter()
+        for i in items:
+            for g in gold[i]["issues"]:
+                if matches(pr[i], [g], False):
+                    got[run.FAMILY[g["kind"]] if g["kind"] != "deadlinePassed" else "outdated: deadlines"] += 1
+        out += ["", "Recall by family (a found issue may cover several gold issues here): " + ", ".join(
+            f"{f.replace('outdated', 'outdated names', 1) if f == 'outdated' else f} {got[f]} of {n}"
+            for f, n in sorted(fam.items())) + ".",
+                f"Recall if one found issue may cover several gold issues in the same words (counted after the "
+                f"strict rule, for the county lists): {loose} of {sum(fam.values())} ({pct(loose, sum(fam.values()))})."]
         hit = sum(1 for i in items if pr[i] and gold[i]["issues"])
         out += ["", f"By §: {sum(1 for i in items if pr[i])} § flagged, {sum(1 for i in items if gold[i]['issues'])} "
                 f"§ with a gold issue, {hit} in both (precision {pct(hit, sum(1 for i in items if pr[i]))}, recall "
