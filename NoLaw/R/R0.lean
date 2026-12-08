@@ -20,7 +20,8 @@ noncomputable def refs : List Ref := [⟨⟨NoLaw.S.lov_1988.cat, 0, "lov/1988-0
   ⟨⟨NoLaw.S.forskrift_2014.cat, 0, "forskrift/2014-07-01-1019", some 8, "§8", "ledd-1", some 0⟩, ⟨NoLaw.S.forskrift_2014.cat, 0, "forskrift/2014-07-01-1019", some 11, "§10", "", none⟩⟩,
   ⟨⟨NoLaw.S.forskrift_2014.cat, 0, "forskrift/2014-07-01-1019", some 17, "§15", "ledd-2", some 1⟩, ⟨NoLaw.S.forskrift_2014.cat, 0, "forskrift/2014-07-01-1019", some 0, "§1", "", none⟩⟩,
   ⟨⟨NoLaw.S.lov_1988.cat, 0, "lov/1988-05-06-22", some 7, "§6", "ledd-1", some 0⟩, ⟨NoLaw.S.lov_1988.cat, 0, "lov/1988-05-06-22", some 6, "§5", "ledd-3", some 2⟩⟩,
-  ⟨⟨NoLaw.S.forskrift_2025.cat, 0, "forskrift/2025-06-24-1308", none, "", "", none⟩, ⟨NoLaw.S.lov_2025.cat, 0, "lov/2025-05-27-18", none, "", "", none⟩⟩]
+  ⟨⟨NoLaw.S.forskrift_2025.cat, 0, "forskrift/2025-06-24-1308", none, "", "", none⟩, ⟨NoLaw.S.lov_2025.cat, 0, "lov/2025-05-27-18", none, "", "", none⟩⟩,
+  ⟨⟨NoLaw.S.forskrift_2022.cat, 0, "forskrift/2022-09-22-1630", some 0, "§1-1", "ledd-1", some 0⟩, ⟨NoLaw.S.lov_2099.cat, 0, "lov/2099-12-31-1", some 2, "§2", "ledd-1", some 0⟩⟩]
 
 noncomputable def misses : List Miss := [⟨⟨NoLaw.S.lov_1988.cat, 0, "lov/1988-05-06-22", some 5, "§4", "ledd-1/avsnitt-1", some 1⟩, .noPara NoLaw.S.lov_1988.cat 0 "lov/1988-05-06-22" "§9"⟩,
   ⟨⟨NoLaw.S.forskrift_2014.cat, 0, "forskrift/2014-07-01-1019", some 6, "§6", "ledd-1", some 0⟩, .status ⟨NoLaw.S.forskrift_2014.cat, 0, "forskrift/2014-07-01-1019", some 5, "§5a", "", none⟩ .repealed⟩,

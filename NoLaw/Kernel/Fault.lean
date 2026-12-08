@@ -62,21 +62,25 @@ inductive Evidence where
   | noPara (cat : List Act) (ci : Nat) (id para : String)
   /-- the act at `ci` has no paragraf `para`, and it is known to drop repealed paragrafs (outcome `absent`) -/
   | absent (cat : List Act) (ci : Nat) (id para : String)
-  /-- the paragraf at the place exists and has no node `path` (outcome `missingSub`) -/
+  /-- the paragraf at the place exists, and no paragraf with its designation has the node `path` (outcome
+  `missingSub`) -/
   | noSub (at_ : Loc) (path : String)
-  /-- the place exists, is not live, and its act, paragraf or node carries status `s` (outcomes `repealed`, `future`) -/
+  /-- the place exists and carries status `s`, no place with its designation is live, and for `repealed` none is future
+  either: `s` is the best status among the rows that share the place (outcomes `repealed`, `future`; SCHEMA.md 6) -/
   | status (l : Loc) (s : Status)
-  /-- two nodes in force of one paragraf in force carry the same path -/
-  | duplicate (at_ : Loc) (path : String)
-  /-- two paragrafs of one act carry the same designation -/
-  | dupPara (cat : List Act) (ci : Nat) (id para : String)
-  /-- a designation is skipped: the paragraf has `before` and `after` and not `skipped`, which falls between them -/
-  | gap (at_ : Loc) (before skipped after : String)
-  /-- the place is the `n`-th ledd of its paragraf, and its label (the numerator "(N)") is not `n` -/
+  /-- the designation at the place occurs twice: two paragrafs (the place is a paragraf), or two nodes in force in one
+  paragraf in force with the place's designation -/
+  | duplicate (l : Loc)
+  /-- a designation is skipped: `before` and `after` exist and `skipped` does not, as paragrafs of the act (the place
+  is a paragraf) or as nodes of one paragraf with the place's designation -/
+  | gap (l : Loc) (before skipped after : String)
+  /-- the place is a ledd at path `ledd-n` of a paragraf with its designation, and its label (the numerator "(N)") is
+  not `n` -/
   | numerator (l : Loc) (n : Nat)
-  /-- the words around `marker` (the name of a defunct body, an old county name), from the node's own words; `fact`
-  says why they are not current: the kernel checks that the words carry the marker, the fact is recorded -/
-  | mentions (words marker : List Char) (fact : String)
+  /-- the words carry `marker`, the outdated words (a defunct body, an old county name). Both are lists of characters,
+  so that a false claim fails fast: `decide` explains a failure by unfolding, and unfolding `String.toList` of a literal
+  runs out of memory -/
+  | mentions (words marker : List Char)
   /-- a reading of the quoted words confirmed by a second, independent reading, or a fixed check the structure cannot
   prove (a reference to an act not in the corpus); the kernel checks only that it quotes words -/
   | recorded (quote why : String)
@@ -92,26 +96,35 @@ def Evidence.check : Evidence → Bool
     match actAt cat ci id with
     | some c => p != "" && c.dropsRepealed && !c.paras.any (fun a => a.id == p)
     | none => false
-  | .noSub l p => l.valid && l.path == "" && p != "" && (match l.paraOf with | some a => !a.has p | none => false)
-  | .status l s => s != .inForce && l.valid && !l.live && l.carries s
-  | .duplicate l p => l.valid && (match l.paraOf with
-      | some a => a.status == .inForce &&
-          decide ((a.subs.filter (fun x => x.path == p && x.status == .inForce)).length ≥ 2)
-      | none => false)
-  | .dupPara cat ci id p =>
-    match actAt cat ci id with
-    | some c => decide (c.count p ≥ 2)
-    | none => false
+  | .noSub l p => l.valid && l.para != "" && l.path == "" && p != "" &&
+      (match actAt l.cat l.ci l.act with | some c => !c.has l.para p | none => false)
+  | .status l s => s != .inForce && l.valid && l.carries s &&
+      (match actAt l.cat l.ci l.act with
+       | some c => !c.live l.para l.path && (s != .repealed || !c.carries l.para l.path .future)
+       | none => false)
+  | .duplicate l => l.valid &&
+      (match actAt l.cat l.ci l.act with
+       | some c =>
+         if l.path == "" then decide (c.count l.para ≥ 2)
+         else c.paras.any (fun a => a.id == l.para && a.status == .inForce &&
+           decide ((a.subs.filter (fun x => x.path == l.path && x.status == .inForce)).length ≥ 2))
+       | none => false)
   | .gap l a p b => a != "" && b != "" && l.valid &&
-      (match l.paraOf with | some x => x.has a && !x.has p && x.has b | none => false)
+      (match actAt l.cat l.ci l.act with
+       | some c =>
+         if l.path == "" then c.has a "" && !c.has p "" && c.has b ""
+         else c.paras.any (fun x => x.id == l.para && x.has a && !x.has p && x.has b)
+       | none => false)
   | .numerator l n => l.valid && l.path == "ledd-" ++ toString n &&
-      (match l.subOf with | some x => x.label != toString n | none => false)
-  | .mentions w m f => infix? m w && !m.isEmpty && f != ""
+      (match actAt l.cat l.ci l.act with
+       | some c => c.paras.any (fun a => a.id == l.para && a.subs.any (fun x => x.path == l.path && x.label != toString n))
+       | none => false)
+  | .mentions w m => infix? m w && !m.isEmpty
   | .recorded q _ => q != ""
 
 /-- Whether the evidence proves the fault (as opposed to recording a reviewed reading or a fact). -/
 def Evidence.proves : Evidence → Bool
-  | .recorded _ _ | .mentions _ _ _ => false
+  | .recorded _ _ | .mentions _ _ => false
   | _ => true
 
 /-- Whether the evidence is evidence of a fault of kind `k`: a missing paragraf proves a dangling reference or an
@@ -124,7 +137,7 @@ def Evidence.fits (e : Evidence) (k : FaultKind) : Bool :=
   | .status _ s =>
     (k == .refToRepealed && s == .repealed) || (k == .refToFuture && s == .future) ||
     (k == .invalidHjemmel && (s == .repealed || s == .future))
-  | .duplicate .. | .dupPara .. => k == .duplicateDesignation
+  | .duplicate .. => k == .duplicateDesignation
   | .gap .. => k == .skippedDesignation
   | .numerator .. => k == .numeratorMismatch
   | .mentions .. => k.family == .outdated

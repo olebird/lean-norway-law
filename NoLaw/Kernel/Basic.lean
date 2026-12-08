@@ -18,7 +18,10 @@ What a theorem here establishes:
 
 A place (`Loc`) names its act by position in a catalogue bucket (`cat`, `ci`), its paragraf by position in the act
 (`pi`) and its node by position in the paragraf (`idx`), so the kernel checks one entry at each level instead of
-searching; `Loc.valid_sound` and `Loc.live_sound` show that the check at the positions implies the search.
+searching; `Loc.valid_sound` and `Loc.live_sound` show that the check at the positions implies the search. A place is
+a witness: it shows that something exists. A claim that something does *not* exist or is *not* live searches every
+paragraf with the designation instead (`Act.has`, `Act.live`, `Act.carries`), because a designation is not unique in
+some acts (SCHEMA.md 6: a place shared by several rows takes the best status among them).
 The catalogue buckets and every act's list of paragrafs are checked against the declarations themselves
 (`NoLaw.Kernel.Index`): a list that leaves out or adds a declaration fails the build.
 
@@ -100,6 +103,10 @@ def live (a : Para) (path : String) : Bool :=
 def count (a : Para) (path : String) : Nat :=
   (a.subs.filter (fun x => x.path == path)).length
 
+/-- The paragraf (path "") or its node `path` carries status `s`; a node also carries the status of its paragraf. -/
+def carries (a : Para) (path : String) (s : Status) : Bool :=
+  if path == "" then a.status == s else a.subs.any (fun x => x.path == path && (a.status == s || x.status == s))
+
 end Para
 
 namespace Act
@@ -115,6 +122,11 @@ def live (a : Act) (para path : String) : Bool :=
 /-- How many paragrafs carry the designation `para`. -/
 def count (a : Act) (para : String) : Nat :=
   (a.paras.filter (fun x => x.id == para)).length
+
+/-- The act, or the place `para` `path` in it, carries status `s`. A place is not unique in some acts (EU acts
+consolidated into one forskrift, a treaty in two languages): every paragraf with the designation counts. -/
+def carries (a : Act) (para path : String) (s : Status) : Bool :=
+  a.status == s || a.paras.any (fun x => x.id == para && x.carries path s)
 
 end Act
 
@@ -141,12 +153,6 @@ def paraOf (l : Loc) : Option Para :=
     match l.pi with
     | none => none
     | some j => nth c.paras j
-
-/-- The node a place names (when it exists). -/
-def subOf (l : Loc) : Option Sub :=
-  match l.paraOf, l.idx with
-  | some a, some i => nth a.subs i
-  | _, _ => none
 
 /-- The node at the position inside paragraf `a` matches the path. -/
 def subOk (a : Para) (path : String) (idx : Option Nat) : Bool :=

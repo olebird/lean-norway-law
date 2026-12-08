@@ -4,10 +4,11 @@
 {"act": "lov/2099-12-31-1", "unit": null, "para": "§1", "path": "ledd-2/bokstav-a", "kind": "bokstav", "label": "a", "status": "inForce", "title": null, "text": "TEST", "tail": null}
 {"act": "lov/2099-12-31-1", "unit": null, "para": "§1", "path": "ledd-2/bokstav-a", "kind": "bokstav", "label": "a", "status": "inForce", "title": null, "text": "TEST", "tail": null}
 {"act": "lov/2099-12-31-1", "unit": null, "para": "§1", "path": "ledd-2/bokstav-c", "kind": "bokstav", "label": "c", "status": "inForce", "title": null, "text": "TEST", "tail": null}
+{"act": "lov/2099-12-31-1", "unit": null, "para": "§2", "path": "", "kind": "paragraf", "label": "§2", "status": "repealed", "title": null, "text": "TEST", "tail": null}
+{"act": "lov/2099-12-31-1", "unit": null, "para": "§2", "path": "ledd-1", "kind": "ledd", "label": "1", "status": "repealed", "title": null, "text": "TEST", "tail": null}
 {"act": "lov/2099-12-31-1", "unit": null, "para": "§2", "path": "", "kind": "paragraf", "label": "§2", "status": "inForce", "title": null, "text": "TEST", "tail": null}
 {"act": "lov/2099-12-31-1", "unit": null, "para": "§2", "path": "ledd-1", "kind": "ledd", "label": "1", "status": "inForce", "title": null, "text": "TEST", "tail": null}
-{"act": "lov/2099-12-31-1", "unit": null, "para": "§2", "path": "", "kind": "paragraf", "label": "§2", "status": "inForce", "title": null, "text": "TEST", "tail": null}
-{"act": "lov/2099-12-31-1", "unit": null, "para": "§2", "path": "ledd-1", "kind": "ledd", "label": "1", "status": "inForce", "title": null, "text": "TEST", "tail": null}
+{"act": "lov/2099-12-31-1", "unit": null, "para": "§2", "path": "ledd-2", "kind": "ledd", "label": "2", "status": "inForce", "title": null, "text": "TEST", "tail": null}
 {"act": "lov/2099-12-31-1", "unit": null, "para": "§3", "path": "", "kind": "paragraf", "label": "§3", "status": "future", "title": null, "text": "TEST", "tail": null}
 {"act": "lov/2099-12-31-1", "unit": null, "para": "§3", "path": "ledd-1", "kind": "ledd", "label": "1", "status": "future", "title": null, "text": "TEST", "tail": null}
 {"act": "lov/2099-12-31-1", "unit": null, "para": "§4", "path": "", "kind": "paragraf", "label": "§4", "status": "inForce", "title": null, "text": "TEST", "tail": null}
@@ -15,3 +16,5 @@
 {"act": "lov/2099-12-31-1", "unit": null, "para": "§4", "path": "ledd-1/nr-1", "kind": "nr", "label": "1", "status": "inForce", "title": null, "text": "TEST", "tail": null}
 {"act": "lov/2099-12-31-1", "unit": null, "para": "§4", "path": "ledd-2", "kind": "ledd", "label": "2", "status": "repealed", "title": null, "text": "TEST", "tail": null}
 {"act": "lov/2099-12-31-1", "unit": null, "para": "§4", "path": "ledd-2/bokstav-a", "kind": "bokstav", "label": "a", "status": "inForce", "title": null, "text": "TEST", "tail": null}
+{"act": "lov/2099-12-31-1", "unit": null, "para": "§6", "path": "", "kind": "paragraf", "label": "§6", "status": "inForce", "title": null, "text": "TEST", "tail": null}
+{"act": "lov/2099-12-31-1", "unit": null, "para": "§6", "path": "ledd-1", "kind": "ledd", "label": "1", "status": "inForce", "title": null, "text": "TEST", "tail": null}

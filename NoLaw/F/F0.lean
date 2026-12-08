@@ -19,18 +19,19 @@ noncomputable def faults : List Fault := [
   ⟨"T0005", .danglingRef, ⟨NoLaw.S.lov_1950.cat, 0, "lov/1950-07-14-10", some 3, "§10", "ledd-1", some 0⟩, "§ 2", .absent NoLaw.S.lov_1950.cat 0 "lov/1950-07-14-10" "§2", "cites § 2, absent from an act that drops repealed paragrafs"⟩,
   ⟨"T0006", .danglingRef, ⟨NoLaw.S.forskrift_2014.cat, 0, "forskrift/2014-07-01-1019", some 9, "§9", "ledd-3", some 2⟩, "§ 8 niende ledd", .noSub ⟨NoLaw.S.forskrift_2014.cat, 0, "forskrift/2014-07-01-1019", some 8, "§8", "", none⟩ "ledd-9", "§ 8 has seven ledd"⟩,
   ⟨"T0007", .numeratorMismatch, ⟨NoLaw.S.lov_2099.cat, 0, "lov/2099-12-31-1", some 0, "§1", "ledd-2", some 1⟩, "(3)", .numerator ⟨NoLaw.S.lov_2099.cat, 0, "lov/2099-12-31-1", some 0, "§1", "ledd-2", some 1⟩ 2, "the second ledd is numbered (3)"⟩,
-  ⟨"T0008", .duplicateDesignation, ⟨NoLaw.S.lov_2099.cat, 0, "lov/2099-12-31-1", some 0, "§1", "ledd-2/bokstav-a", some 2⟩, "a)", .duplicate ⟨NoLaw.S.lov_2099.cat, 0, "lov/2099-12-31-1", some 0, "§1", "", none⟩ "ledd-2/bokstav-a", "two bokstav a"⟩,
-  ⟨"T0009", .duplicateDesignation, ⟨NoLaw.S.lov_2099.cat, 0, "lov/2099-12-31-1", some 1, "§2", "", none⟩, "§ 2", .dupPara NoLaw.S.lov_2099.cat 0 "lov/2099-12-31-1" "§2", "two paragrafs § 2"⟩,
-  ⟨"T0010", .skippedDesignation, ⟨NoLaw.S.lov_2099.cat, 0, "lov/2099-12-31-1", some 0, "§1", "ledd-2/bokstav-c", some 4⟩, "c)", .gap ⟨NoLaw.S.lov_2099.cat, 0, "lov/2099-12-31-1", some 0, "§1", "", none⟩ "ledd-2/bokstav-a" "ledd-2/bokstav-b" "ledd-2/bokstav-c", "bokstav b is missing"⟩,
-  ⟨"T0011", .defunctBody, ⟨NoLaw.S.lov_2099.cat, 0, "lov/2099-12-31-1", some 0, "§1", "ledd-1", some 0⟩, "melding til Sosial- og helsedirektoratet", .mentions "melding til Sosial- og helsedirektoratet".toList "Sosial- og helsedirektoratet".toList "renamed Helsedirektoratet in 2008", "defunct body"⟩,
+  ⟨"T0008", .duplicateDesignation, ⟨NoLaw.S.lov_2099.cat, 0, "lov/2099-12-31-1", some 0, "§1", "ledd-2/bokstav-a", some 2⟩, "a)", .duplicate ⟨NoLaw.S.lov_2099.cat, 0, "lov/2099-12-31-1", some 0, "§1", "ledd-2/bokstav-a", some 2⟩, "two bokstav a"⟩,
+  ⟨"T0009", .duplicateDesignation, ⟨NoLaw.S.lov_2099.cat, 0, "lov/2099-12-31-1", some 1, "§2", "", none⟩, "§ 2", .duplicate ⟨NoLaw.S.lov_2099.cat, 0, "lov/2099-12-31-1", some 1, "§2", "", none⟩, "two paragrafs § 2"⟩,
+  ⟨"T0010", .skippedDesignation, ⟨NoLaw.S.lov_2099.cat, 0, "lov/2099-12-31-1", some 0, "§1", "ledd-2/bokstav-c", some 4⟩, "c)", .gap ⟨NoLaw.S.lov_2099.cat, 0, "lov/2099-12-31-1", some 0, "§1", "ledd-2/bokstav-c", some 4⟩ "ledd-2/bokstav-a" "ledd-2/bokstav-b" "ledd-2/bokstav-c", "bokstav b is missing"⟩,
+  ⟨"T0011", .defunctBody, ⟨NoLaw.S.lov_2099.cat, 0, "lov/2099-12-31-1", some 0, "§1", "ledd-1", some 0⟩, "melding til Sosial- og helsedirektoratet", .mentions ['m', 'e', 'l', 'd', 'i', 'n', 'g', ' ', 't', 'i', 'l', ' ', 'S', 'o', 's', 'i', 'a', 'l', '-', ' ', 'o', 'g', ' ', 'h', 'e', 'l', 's', 'e', 'd', 'i', 'r', 'e', 'k', 't', 'o', 'r', 'a', 't', 'e', 't'] ['S', 'o', 's', 'i', 'a', 'l', '-', ' ', 'o', 'g', ' ', 'h', 'e', 'l', 's', 'e', 'd', 'i', 'r', 'e', 'k', 't', 'o', 'r', 'a', 't', 'e', 't'], "defunct body: renamed Helsedirektoratet in 2008"⟩,
   ⟨"T0012", .contradiction, ⟨NoLaw.S.lov_2099.cat, 0, "lov/2099-12-31-1", some 0, "§1", "ledd-1", some 0⟩, "TEST", .recorded "TEST" "a reading confirmed by a second reading", "a reading confirmed by a second reading"⟩,
-  ⟨"T0013", .danglingRef, ⟨NoLaw.S.lov_1950.cat, 0, "lov/1950-07-14-10", some 1, "§7", "ledd-3", some 2⟩, "forvaltningslova", .recorded "forvaltningslova" "no certificate: recorded", "no certificate: recorded"⟩]
+  ⟨"T0013", .danglingRef, ⟨NoLaw.S.lov_1950.cat, 0, "lov/1950-07-14-10", some 1, "§7", "ledd-3", some 2⟩, "forvaltningslova", .recorded "forvaltningslova" "no certificate: recorded", "no certificate: recorded"⟩,
+  ⟨"T0014", .skippedDesignation, ⟨NoLaw.S.lov_2099.cat, 0, "lov/2099-12-31-1", some 5, "§6", "", none⟩, "§ 6", .gap ⟨NoLaw.S.lov_2099.cat, 0, "lov/2099-12-31-1", some 5, "§6", "", none⟩ "§4" "§5" "§6", "§ 5 is skipped"⟩]
 
 /-- Every fault sits at a place that exists, and its evidence holds and is evidence of its kind (for the
 forms that prove a fault, the fault itself; for a reading, only that it quotes words). -/
 theorem ok : faults.all Fault.ok = true := by decide +kernel
 
 /-- The faults proved here are exactly those with basis "proved". -/
-theorem proved : (faults.filter (·.evidence.proves)).length = 10 := by decide +kernel
+theorem proved : (faults.filter (·.evidence.proves)).length = 11 := by decide +kernel
 
 end NoLaw.F.F0
