@@ -1,6 +1,6 @@
 # Labelled references (lane B's done check)
 
-`candidates.csv` holds 211 reference strings from the corpus. Lane B passes when `tools/refs_no.py` gets at least
+`candidates.csv` holds 245 reference strings from the corpus (211 drawn, 34 added from I1's checks; see the end). Lane B passes when `tools/refs_no.py` gets at least
 95 % of them exactly right: `python3 tests/refs/check.py`.
 
 `make_candidates.py` drew them with fixed quotas per `bucket` (see the script). **Never rerun it over the labelled
@@ -78,3 +78,22 @@ These conventions take precedence over the rules above where the two differ:
 8. **Roman sub-items** "(i)", "(ii)" are `romertall-i`, `romertall-ii`. "(3)" and "stykket" are ledd.
 9. **A range inside a path** is `ledd-1/bokstav-a..bokstav-c`.
 10. **Out of scope:** a chapter inside an annex ("kapittel 37 i vedlegg I") is `skip`. A budget chapter, a heading, or a general "i lov" naming no act is `none`.
+
+## Rows added from I1's blind check (AI-checked, 2026-12-08)
+
+C212–C220 (bucket `I1`) are 9 parser misreads that an AI blind check of the resolver's issue list found;
+C221–C233 are 13 more from a second check, and C234–C245 12 from a third. Their `expected` is I1's reading, written
+out in full where I1 abbreviated (C235: I1 wrote "own §20 ledd-2" for "§ 20 annet ledd nr. 1 til 5"). 242 rows are
+scored in all.
+
+Known misses, where the words alone don't decide:
+- C219: "kapittel 3–19" reads as a range; the resolver can settle it from the target's sub-chapters.
+- C222: "§ 86 og § 87 første eller tredje ledd": the hrefs put the ledd on § 86, and both §§ exist.
+- C088 (drawn row): "tidligere § 4a" needs a § of the previous forskrift.
+
+C220 passes since the parser reads the target act's § list (convention 7 for any act in the corpus). C215 passes
+since it also reads each §'s ledd and list items: verdipapirfondloven § 5-1 has no fourth ledd, this act's does.
+
+Disputed (C230, C231): I1 labelled "§ 10-42-3 a" and "§ 79 bokstav a" as `ledd-1/bokstav-a`. The words name no
+ledd, and the parser gives `bokstav-a` alone (convention 7), so both count as misses. The resolver should accept a
+bokstav that the target holds in its first ledd.
