@@ -88,6 +88,9 @@ act's own numbering shows it never existed. The resolver records `absent`, and t
 - `text`: the node's own words. It leaves out child nodes, lists, `changesToParent` (amendment notes), footnotes and
   footnote markers. A numbered ledd's text has its `(N)` prefix removed.
 - `tail`: the `leddfortsettelse` words, or `null`.
+- `xml_id`: the Lovdata element `id` of the node (`kapittel-1-paragraf-2-nummer-1`), or `null` if it has none. This
+  is the join key between lanes: lane B records where a reference sits by `xml_id`, and the resolver maps it to
+  `para`/`path`. The fixtures don't list it.
 - Rows come in document order.
 
 ## 6. `refs.jsonl`: one row per reference (lane B finds them, the integration owner resolves them)
@@ -99,6 +102,8 @@ act's own numbering shows it never existed. The resolver records `absent`, and t
  "outcome": "ok"}
 ```
 
+- `from` may hold `{"act", "xml_id"}` in place of `para`/`path`. The resolver fills in `para`/`path` from
+  `structure.jsonl`, so lane B never computes paths itself.
 - `source` says where the reference was found:
   - `link`: Lovdata linked it. Lovdata linked 116k law and 127k regulation references in the body. The link gives the act and paragraf; lane B reads the "fjerde ledd bokstav a" that follows it.
   - `text`: an unlinked reference that lane B found in the words.
