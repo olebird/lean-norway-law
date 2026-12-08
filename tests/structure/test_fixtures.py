@@ -25,8 +25,14 @@ def test_fixtures():
     assert at("lov/1988-05-06-22", "§5", "ledd-1")["text"] == "Loven trer i kraft fra den tid Kongen bestemmer."  # no footnote
     assert at("lov/2025-05-27-18", "§4", "ledd-1")["tail"].endswith("artikkel 16 nr. 3.")
     assert at("forskrift/2014-07-01-1019", "§16", "ledd-3")["xml_id"] == "paragraf-19-ledd-3"
-    assert not any(r["path"].startswith("ledd-3/") for r in rows if r["para"] == "§16")  # <ul>: no rows (SCHEMA 2)
+    assert at("forskrift/2014-07-01-1019", "§16", "ledd-3/punkt-3")["label"] == "3"  # <ul>: by position (SCHEMA 2)
     assert all(r["xml_id"] for r in rows)
+
+    sys.path.insert(0, f"{ROOT}/tools")
+    from parse_lovdata import REPEALED  # SCHEMA 3's examples
+    assert all(REPEALED.search(t) for t in ["(Opphevet)", "(Oppheva)", "(Opphevet ved lov 20. juni 2003 nr. 45).",
+                                            "Kapittel 7. (Opphevet)"])
+    assert not any(REPEALED.search(t) for t in ["Opphevet", "(Opphevelse av vedtak)", "(Opphevet) Foreldelse"])
 
 
 if __name__ == "__main__":

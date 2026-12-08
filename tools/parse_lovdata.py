@@ -11,7 +11,7 @@ import xml.etree.ElementTree as ET
 
 KIND = {"nl": "lov", "sf": "forskrift", "del": "delegering", "ins": "instruks", "stv": "stortingsvedtak"}
 LIST_KIND = {"a": "bokstav", "A": "bokstav", "1": "nr", "i": "romertall", "I": "romertall"}  # SCHEMA 2: type decides
-REPEALED = {"(Opphevet)", "(Oppheva)"}
+REPEALED = re.compile(r"\((Opphevet|Oppheva)\b[^()]*\)\.?$")  # SCHEMA 3, on a paragraf title or unit heading
 ELIDED = "– – –"
 HEADS = {"h1", "h2", "h3", "h4", "h5", "h6"}
 BLOCK = HEADS | {"br", "p", "div", "td", "th", "tr", "li", "table", "figure", "blockquote", "article"}
@@ -50,6 +50,8 @@ class Doc:
         head = {dd.get("class"): dd for dd in root.find(".//header/dl").findall("dd")}
         txt = lambda k: norm(words(head[k], False)) if k in head else None
         self.act = txt("refid")
+        if file.endswith("-nn.xml"):  # SCHEMA 1: Grunnloven nynorsk shares its refid with the bokmål text
+            self.act += "-nn"
         folder = os.path.basename(os.path.dirname(file))
         when = txt("dateInForce")
         future = bool(when and re.fullmatch(r"[^\d,]+ bestemmer", when))  # "Kongen bestemmer" with no date
@@ -75,7 +77,7 @@ class Doc:
         }
         self.status = self.catalogue["status"]
         self.amends = changes[0] if len(changes) == 1 else None
-        self.rows, self.units, self.para = [], [], None
+        self.rows, self.units, self.para, self.ul = [], [], None, collections.Counter()
         self.walk(root.find(".//main"), self.amends)
 
     def row(self, kind, path, label, status, el, title=None, text=None, tail=None, unit=None):
@@ -108,9 +110,14 @@ class Doc:
     def section(self, el):
         name = el.get("data-name")
         head = next((c for c in el if c.tag in HEADS), None)
+        title = norm(words(head)) if head is not None else None
+        if name and name.startswith("§") and any(cls(c) in ("legalP", "numberedLegalP") for c in el):
+            # SCHEMA 5: a §-section holding ledd is a paragraf; "§ 1-1. Virkeområde" → "Virkeområde"
+            self.paragraf(el, self.amends, title=title and re.sub(r"^§\s*[^\s.]+\.\s*(–\s*)?", "", title))
+            return
         self.para = None
-        self.row("kapittel", "", name, self.status, el, title=norm(words(head)) if head is not None else None,
-                 unit=name)
+        status = "repealed" if title and REPEALED.search(title) else self.status
+        self.row("kapittel", "", name, status, el, title=title, unit=name)
         if name and name.startswith("vedlegg"):  # SCHEMA 9: the unit row only
             self.left_out["vedlegg content: paragrafs"] += sum(cls(d) in ARTICLE for d in el.iter())
             return
@@ -119,21 +126,23 @@ class Doc:
         self.units.pop()
 
     # --- paragrafs -----------------------------------------------------------------------------------------------
-    def paragraf(self, el, amends, outer=None):
+    def paragraf(self, el, amends, outer=None, title=None):
         future = cls(el) == "futureLegalArticle"
         self.para = el.get("data-name")
         if not self.para:
             self.skip("paragraf without data-name", el)
             return
-        head = next((c for c in el if cls(c) in HEADER), None)
-        t = head.find(".//span[@class='legalArticleTitle']") if head is not None else None
-        title = norm(words(t)) if t is not None else None
-        status = "repealed" if title in REPEALED else "future" if future or outer == "future" else self.status
+        if el.tag != "section":
+            head = next((c for c in el if cls(c) in HEADER), None)
+            t = head.find(".//span[@class='legalArticleTitle']") if head is not None else None
+            title = norm(words(t)) if t is not None else None
+        status = "repealed" if title and REPEALED.search(title) else \
+            "future" if future or outer == "future" else self.status
         unit = next((u for u in reversed(self.units) if u), None)
         r = self.row("paragraf", "", self.para, status, el, title=title, unit=unit)
         if future and amends:
             r["amends"] = amends
-        n, para = 0, self.para
+        n, para, ul, self.ul = 0, self.para, self.ul, collections.Counter()  # <ul> items counted per path
         for c in el:
             k = cls(c)
             if k == "legalP":
@@ -148,7 +157,7 @@ class Doc:
                 span = c.find("span[@class='data-marginOriginalId']")
                 lab = label_of(words(span, False) if span is not None else None)
                 self.item(c, f"punkt-{lab}", "punkt", lab, status)
-            elif k in HEADER or k in NOTES:
+            elif k in HEADER or k in NOTES or c.tag in HEADS:
                 pass
             elif k in ARTICLE:  # a paragraf inside a paragraf: a future one, or one inside a future one
                 self.paragraf(c, amends, status)
@@ -158,6 +167,7 @@ class Doc:
                 self.para = para
             else:
                 self.skip("paragraf", c)
+        self.ul = ul
 
     def block(self, el, path, kind, label, status, title=None, text=None):
         """A ledd or avsnitt: one legalP and the lists inside it."""
@@ -187,16 +197,16 @@ class Doc:
                 self.list(c, path, status)
 
     def list(self, el, path, status):
-        if el.tag == "ul":  # ponytail: SCHEMA 2 has no segment for bullet lists; the fixtures give them no rows
-            self.left_out["ul items (no path segment in SCHEMA 2)"] += len(el)
-            return
-        kind = LIST_KIND.get(el.get("type"), "punkt")
+        kind = "punkt" if el.tag == "ul" else LIST_KIND.get(el.get("type"), "punkt")
         for li in el:
+            self.ul[path] += el.tag == "ul"
             art = next(iter(li), None)
             if art is None or cls(art) != "listArticle":
-                self.skip("ol", li)
+                self.skip(el.tag, li)
                 continue
-            lab = label_of(li.get("data-name") or li.get("value"))
+            # SCHEMA 2: a <ul> item is punkt-N by position, whatever its data-name ("-", "•", "1.1."), counted on
+            # across sibling <ul>s as Lovdata's own ids are (…-punkt-3 opens the second list), so no path repeats
+            lab = str(self.ul[path]) if el.tag == "ul" else label_of(li.get("data-name") or li.get("value"))
             self.item(art, f"{path}/{kind}-{lab}" if path else f"{kind}-{lab}", kind, lab, status)
 
     def item(self, el, path, kind, label, status):
