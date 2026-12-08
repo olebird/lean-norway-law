@@ -34,6 +34,18 @@ def check(rows, name):
     return errs
 
 
+def main_body(rows):  # fixtures cover each act's main body: stop at its first annex or unnamed trailing unit
+    done, out = set(), []
+    for r in rows:
+        if r["act"] in done:
+            continue
+        if r["kind"] == "kapittel" and (r["label"] is None or r["label"].startswith("vedlegg")):
+            done.add(r["act"])
+            continue
+        out.append(r)
+    return out
+
+
 def norm(r):
     r = dict(r)
     r.setdefault("text_prefix", (r.get("text") or "")[:40])
@@ -54,7 +66,7 @@ if "--against" in sys.argv:
     got = [json.loads(l) for l in open(sys.argv[sys.argv.index("--against") + 1], encoding="utf-8")]
     acts = {r["act"] for r in expected}
     want = [norm(r) for r in expected]
-    have = [norm(r) for r in got if r["act"] in acts]
+    have = [norm(r) for r in main_body(got) if r["act"] in acts]
     missing, extra = [w for w in want if w not in have], [h for h in have if h not in want]
     for m in missing[:20]:
         print("missing", m)

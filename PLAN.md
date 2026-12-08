@@ -57,7 +57,7 @@ Phase 0 ────┼─ B Reference parser ─────┼─► I1 Resolv
    - The status enum: in force, repealed, not yet in force, unknown.
    - Formats for `catalogue.jsonl`, `structure.jsonl`, `refs.jsonl`, `faults.jsonl` and `rules.jsonl`.
 4. **`data/titles.jsonl`:** short titles and abbreviations mapped to Lovdata IDs ("forvaltningsloven", "fvl." → `lov/1967-02-10`). Lanes B and I1 both need it, so it belongs here.
-5. **`fixtures/`:** 6 small documents covering nynorsk, numbered ledd, repealed and absent paragrafs, elided ledd, `Hjemmel:` headers, future paragrafs and ledd continuations, with the expected `structure.jsonl` for each (`fixtures/README.md`).
+5. **`fixtures/`:** 7 small documents covering nynorsk, numbered ledd, repealed and absent paragrafs, elided ledd, numeric chapters with `§N-M` and `nr.` lists, `Hjemmel:` headers, future paragrafs and ledd continuations, with the expected `structure.jsonl` for each (`fixtures/README.md`).
 
 **Done when:** the fixtures validate against `SCHEMA.md`, the kernel fork compiles, and the corpus numbers are written into `REPORT.md`.
 

@@ -5,6 +5,9 @@ that needs a change asks for it and does not edit it.
 
 All files are JSON Lines, UTF-8, one object per line. `null` means "does not apply", never "unknown".
 
+**Text normalisation:** every `text`, `tail` and `title` has its HTML entities decoded, every run of whitespace
+(including NBSP and newlines) collapsed to one space, and leading and trailing space removed.
+
 ## 1. Identifiers
 
 | Thing | Form | Example | Source in Lovdata's markup |
@@ -60,6 +63,10 @@ act's own numbering shows it never existed. The resolver records `absent`, and t
 
 - `kind`: `lov`, `forskrift`, `delegering`, `instruks` or `stortingsvedtak`, from the folder (`nl`, `sf`, `del`, `ins`, `stv`).
 - `lang`: `nb`, `nn` or `no`, from `<html lang>`.
+- `status`: the open data holds only current documents, so every act is `inForce` except:
+  - `future` when `dateInForce` is "Kongen bestemmer" and gives no date.
+  - A missing `dateInForce` (140 documents, valutalova among them) means `inForce` with `date_in_force: null`.
+  - A `dateInForce` that is not a date ("Budsjettåret 2026", "Inntektsåret 2021") is kept as written.
 - `hjemmel`: the hrefs in `<dd class="basedOn">`, exactly as written.
 - `amending`: `true` when the document only changes other acts. Its `futureLegalArticle` rows stay under the amending
   document in `structure.jsonl` with status `future` (fixture `lov/2010-12-17-84`). Lane A adds `"amends": "<act id>"`
