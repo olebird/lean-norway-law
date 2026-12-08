@@ -6,9 +6,8 @@
   python3 tools/resolve.py --selftest  # tests/lean rows: every outcome the Lean tests state comes out the same
 
 Issues are only taken from text in force, in documents that are not amending acts ("§ 7 oppheves" points at a
-repealed § on purpose). Each issue has a `confidence`: `high` when the structure alone shows it, `low` when it
-needs a reading (an act outside the open data, a § not yet in force, an act that drops repealed §§, a gap in §
-numbering).
+repealed § on purpose). Each issue has a `confidence` (SCHEMA 7): `high` (hjemmel and repealed targets, about 80% real
+in AI checks), `medium` (a cited §, ledd or item missing: about a third real, needs reading) or `low`.
 """
 import collections, csv, hashlib, json, os, re, sys
 
@@ -271,15 +270,15 @@ def reference_faults(c, refs, stats):
             kind, conf, note = issue(r["source"], o, t)
             if not kind:
                 continue
-            if conf == "high" and r["source"] == "text" and implicit(r["raw"], t, frm):
+            if conf != "low" and r["source"] == "text" and implicit(r["raw"], t, frm):
                 conf, note = "low", "found in plain text with no act named: it may belong to an act mentioned nearby"
-            if conf == "high" and frm[1] is None and r["source"] != "hjemmel":
+            if conf != "low" and frm[1] is None and r["source"] != "hjemmel":
                 conf, note = "low", "found in text outside any §"
-            if conf == "high" and o == "missingPara" and t.get("act") != a and c.places.get((a, t.get("para"), "")):
+            if conf != "low" and o == "missingPara" and t.get("act") != a and c.places.get((a, t.get("para"), "")):
                 conf, note = "low", f"this act has its own {t.get('para')}; the words may mean that one"
-            if conf == "high" and HISTORY_TITLE.search(re.sub(r"\bendring", "", doc.get("title") or "")):
+            if conf != "low" and HISTORY_TITLE.search(re.sub(r"\bendring", "", doc.get("title") or "")):
                 conf, note = "low", "the act is about transition or commencement, where old §§ are named on purpose"
-            if conf == "high" and ((a, frm[1]) in c.history or (a, frm[1], frm[2]) in c.history):
+            if conf != "low" and ((a, frm[1]) in c.history or (a, frm[1], frm[2]) in c.history):
                 conf, note = "low", "the § is about repeal, transition or commencement, where old §§ are named on purpose"
             if not live:
                 stats["issues left out: amending act or text not in force"] += 1
@@ -311,7 +310,10 @@ def issue(source, o, t):
         return (("invalidHjemmel" if hj else "danglingRef"), "low",
                 "chapters inside annexes and some part names are not read; check by hand")
     if o in ("missingPara", "missingSub"):
-        return ("invalidHjemmel" if hj else "danglingRef"), "high", None
+        if hj:
+            return "invalidHjemmel", "high", None
+        return ("danglingRef", "medium",   # AI checks: a third are real; most misses are a misread citation
+                "the target is missing from the structure, but such citations are often misread: needs reading")
     if o == "repealed":
         return ("invalidHjemmel" if hj else "refToRepealed"), "high", None
     if o == "future":
@@ -422,7 +424,7 @@ def run(folder, csv_path, corpus):
         for row in reference_faults(c, refs, stats):
             f.write(json.dumps(row, ensure_ascii=False) + "\n")
     faults = reference_faults.found + numbering_faults(c)
-    order = {"high": 0, "low": 1}
+    order = {"high": 0, "medium": 1, "low": 2}
     faults.sort(key=lambda x: (order[x["confidence"]], x["kind"], x["act"], x["para"] or "", x["path"]))
     faults = [{"id": issue_id(x), **x} for x in faults]
     assert len({x["id"] for x in faults}) == len(faults), "two issues share an id"

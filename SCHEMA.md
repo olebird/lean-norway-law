@@ -189,14 +189,20 @@ A node under a repealed or future ledd or paragraf takes that status.
 | `logic` | `contradiction`, `circularDefinition`, `undefinedTerm`, `impossibleCondition`, `numbersDisagree`, `termTwoMeanings` |
 | `outdated` | `deadlinePassed`, `defunctBody`, `oldCountyName` |
 
-- `confidence` (`high` or `low`, mechanical faults only) says whether the structure alone shows it. `low` covers
-  targets outside the open data, `future`, `absent` and `missingUnit` targets, a § found in plain text with no act or
-  § named (the parser assumed this act), a § missing from another act that the citing act has itself (the words may
-  mean its own), text outside any §, text in an act whose title says overgang or ikrafttredelse, text about repeal,
-  transition or commencement (a § whose
-  title says ikrafttredelse, overgang, oppheving or endring, or a node whose words say dagjeldende, oppheves, lød,
-  tidligere: old §§ are named there on purpose), every `skippedDesignation` (an item may be repealed and left out)
-  and every `numeratorMismatch` (an unnumbered paragraph or table note in between is also counted as a ledd).
+- `confidence` (mechanical faults only) is `high`, `medium` or `low`, set from AI checks of how often each kind is
+  real (`results/precision.md`):
+  - `high`: an invalid hjemmel, a reference to a repealed provision, a § numbered twice. About 80% real.
+  - `medium` ("needs reading"): a reference to a §, ledd or item the structure lacks (`missingPara`, `missingSub`),
+    not hjemmel. About a third real: most are a misread citation, or a part the structure does not hold.
+  - `low`: targets outside the open data, `future`, `absent` and `missingUnit` targets, every
+    `skippedDesignation` (an item may be repealed and left out) and every `numeratorMismatch` (an unnumbered
+    paragraph or table note in between is also counted as a ledd). Any issue also goes `low` when it is found:
+    - in plain text with no act or § named (the parser assumed this act),
+    - as a § missing from another act that the citing act has itself (the words may mean its own),
+    - in text outside any §,
+    - in an act whose title says overgang or ikrafttredelse,
+    - in text about repeal, transition or commencement: a § whose title says ikrafttredelse, overgang, oppheving or
+      endring, or a node whose words say dagjeldende, oppheves, lød or tidligere. Old §§ are named there on purpose.
 - `id` in `results/mechanical.csv` is `M` and a short hash of the place, kind, target and quote, so the same issue
   keeps its id from run to run.
 - Faults are only taken from text in force, in documents that are not amending acts ("§ 7 oppheves" points at a

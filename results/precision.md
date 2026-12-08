@@ -1,7 +1,7 @@
 # How many of the issues are real
 
-**AI-checked.** No person has checked these numbers. Each check takes 50 issues at random from the high-confidence
-part of [mechanical.csv](mechanical.csv). An AI agent reads every one against Lovdata's XML and says whether it is
+**AI-checked.** No person has checked these numbers. Each check below took 50 issues at random from the high-confidence
+part of [mechanical.csv](mechanical.csv), as it was at the time. An AI agent reads every one against Lovdata's XML and says whether it is
 real, not an issue (the text is fine; the tool missed something), or misread (the tool read the words wrong). The
 agent never sees the tool's own structure. Each check uses fresh issues, so the fixes made after one check are
 measured by the next. The verdicts, with the reason for each, are in [checks/](checks/).
@@ -19,6 +19,16 @@ issues, but this fresh sample found new kinds of misreads.
 | Refers to a repealed provision | 7 | 1 | 0 |
 | Refers to a § that does not exist | 2 | 0 | 8 |
 | Refers to a ledd, number or letter that does not exist | 5 | 9 | 5 |
+
+## The split this led to
+
+From code after 0a7025b, the list has three levels instead of two. The figures come from the two checks below.
+
+| Level | Issues | Real in the checks |
+|---|---|---|
+| `high`: hjemmel, repealed provision, § numbered twice | 504 | about 81% (39 of 48) |
+| `medium`, needs reading: a cited §, ledd or item is missing | 603 | about 33% (17 of 52) |
+| `low` | 12,129 | not checked |
 
 ## By type, last two checks together (100 issues)
 
