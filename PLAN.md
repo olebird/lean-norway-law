@@ -17,7 +17,7 @@
 
 | # | Decision | Recommendation |
 |---|---|---|
-| D1 | Contact Lexifina first? They publish `norway-law` (4,061 acts) and have shipped Lean versions of Brazil and Romania, so they may be doing Norway next. | Yes. Send one email before Wave 1. It doesn't block Phase 0. |
+| D1 | Coordinate with Lexifina? | Not needed: this is an independent open-source project, and their kernel is CC0. Optional: open a GitHub issue on lexifina/lean-romania-law to say a Norwegian version exists. |
 | D2 | Scope | Laws and central regulations in force. Leave out local regulations, court decisions and EEA acts (they can come later). Lane A parses all 5,933 documents; lane D reads only lover and forskrifter. |
 | D3 | Repo folder and name | A real folder, e.g. `~/Documents/lean-norway-law`. This scratch folder is not a git repo. |
 | D4 | LLM budget for the reading layer | The corpus is about 24 million tokens of text (`REPORT.md`). A first reading plus a second reading of what it flags is roughly 2–3× that in input tokens. Price it for the model you choose. |
