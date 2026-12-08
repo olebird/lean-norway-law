@@ -149,6 +149,22 @@ paragraf is `missingPara`.
 | `future` | the target exists with status `future` |
 | `notInCorpus` | the target is a document that is not in the open data, e.g. an act repealed before 2001 or an EU act |
 | `ambiguous` | the name fits more than one document (see `data/titles.jsonl` `ambiguous`), or `act` is `null` |
+| `unresolved` | the words don't give a place: "forrige ledd" in a first ledd, or a target that is not a § (an embedded instrument such as `eøsl`, a table anchor) |
+
+`tools/resolve.py` is the resolver. An act id that is not in the catalogue is always `notInCorpus`: the open data
+can't tell a mistyped id from an act outside it, so v1 never writes `missingAct`. Before it calls a place missing, it
+tries the ways a citation leaves a level out:
+- `from.xml_id` with no structure row (a `<p>` inside a list item) steps up to the nearest id that has one.
+- "§ 3 bokstav b" may sit in a ledd (`ledd-1/bokstav-b`).
+- "første ledd" of a paragraf with no ledd rows is the paragraf itself.
+- "nr. 5" may be `punkt-5`, because an `<ol>` with no `type` is a punkt list.
+- "bokstav c annet ledd": paragraphs inside a list item are not modelled, so it lands on the item.
+- Paragraf ids match whatever their case (`§68a` is `§68A`).
+- Unit labels match whatever their case, and a roman unit number equals the arabic one (`kapvi` = `kapVI` = `kap6`).
+- A § id that names a section of §§ (`§2-1` holding `§2-1-1` …) matches that unit.
+- "§ 4a" read as § 4 bokstav a is `§4a` when that paragraf exists.
+
+A node under a repealed or future ledd or paragraf takes that status.
 
 ## 7. `faults.jsonl` (written by integration, lane D and lane E)
 
@@ -167,6 +183,11 @@ paragraf is `missingPara`.
 | `logic` | `contradiction`, `circularDefinition`, `undefinedTerm`, `impossibleCondition`, `numbersDisagree`, `termTwoMeanings` |
 | `outdated` | `deadlinePassed`, `defunctBody`, `oldCountyName` |
 
+- `confidence` (`high` or `low`, mechanical faults only) says whether the structure alone shows it. `low` covers
+  targets outside the open data, `future` and `absent` targets, a § found in plain text with no act or § named (the
+  parser assumed this act), text outside any §, and a gap in § numbering.
+- Faults are only taken from text in force, in documents that are not amending acts ("§ 7 oppheves" points at a
+  repealed § on purpose). The same issue at the same place is listed once.
 - `basis` says how the fault is known: `proved` (Lean's kernel checks it), `mechanical` (a fixed check, not proved) or `reading` (an LLM read it and a second reading confirmed it).
 - `quote` is the exact words the fault rests on.
 - `evidence` by family:
