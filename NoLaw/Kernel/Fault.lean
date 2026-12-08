@@ -1,56 +1,49 @@
 import NoLaw.Kernel.Basic
 
 /-!
-# Faults, by logical kind
+# Faults, by family
 
-Every fault found has a kind, which places it in one of five families:
+Every fault found has a kind, which places it in one of five families (SCHEMA.md 7):
 
-* **reference**: a trimitere that cannot be followed (it names an article or subdivision that does not exist in an act
-  in force, or something repealed, removed or no longer in effect, or a whole act that was repealed), or one that exists
-  but cannot be the one meant;
-* **structure**: the numbering itself is broken (two subdivisions or articles with one designation, a skipped
-  designation, parentheses opened and never closed);
-* **text**: the words are wrong as written (a typo, a missing or doubled word, a wrong word);
-* **logic**: the rules, read together, cannot all hold (a contradiction, a circular definition, a term used as
-  defined but never defined, a condition that can never be met, numbers that disagree, one term defined twice for the
-  same scope);
-* **currency**: the words still read as live but describe a world that is gone (a deadline long passed, a provision
-  whose fixed term has ended, a body that no longer exists under that name, an amount in old lei, and a provision the
-  Constitutional Court found unconstitutional that the text still carries after the 45 days of Constituția art. 147
-  alin. (1) ran out).
+* **reference**: a reference that cannot be followed: it names a paragraf or a ledd, nr. or bokstav that does not exist
+  (`danglingRef`), or one that is repealed (`refToRepealed`) or not yet in force (`refToFuture`); a forskrift whose
+  `Hjemmel:` cites a law or paragraf that is missing, repealed or not yet in force (`invalidHjemmel`); or a reference
+  that exists but cannot be the one meant (`wrongReference`);
+* **numbering**: two paragrafs or nodes with one designation, a bokstav or nr. skipped in a list, a numbered ledd whose
+  "(N)" is not its position;
+* **wording**: the words are wrong as written (a wrong, missing or doubled word);
+* **logic**: the rules, read together, cannot all hold (a contradiction, a circular definition, a term used as defined
+  but never defined, a condition that can never be met, numbers that disagree, one term with two meanings);
+* **outdated**: the words still read as live but describe a world that is gone (a deadline long passed, a body that no
+  longer exists under that name, a county name from before the 2020 mergers or the 2024 splits).
 
-Each fault carries `Evidence`. For the reference and structure families the evidence is the official structure
-itself and `Evidence.check` proves the fault (`decide +kernel`); for the others it is a quoted reading that a second,
-independent reading confirmed, or the words themselves, which `check` only records.
+Each fault carries `Evidence`. For the reference and numbering families the evidence is the structure itself and
+`Evidence.check` proves the fault (`decide +kernel`); `Evidence.fits` checks that the evidence is evidence of the kind
+claimed. For the others it is a quoted reading that a second, independent reading confirmed, or a fixed check of the
+words, which `check` only records.
 -/
 
 namespace NoLaw
 
 inductive Family where
-  | reference | structure | text | logic | currency
+  | reference | numbering | wording | logic | outdated
   deriving DecidableEq, Repr, Inhabited
 
 inductive FaultKind where
-  | danglingRef | refToInactive | wrongReference
-  | duplicateDesignation | duplicateArticle | designationGap | unbalancedParens
+  | danglingRef | refToRepealed | refToFuture | wrongReference | invalidHjemmel
+  | duplicateDesignation | skippedDesignation | numeratorMismatch
   | draftingError
-  | contradiction | circular | undefinedTerm | impossibleCondition | numericInconsistency | conflictingDefinition
-  | expired | sunset | staleName | staleCurrency | heldUnconstitutional
+  | contradiction | circularDefinition | undefinedTerm | impossibleCondition | numbersDisagree | termTwoMeanings
+  | deadlinePassed | defunctBody | oldCountyName
   deriving DecidableEq, Repr, Inhabited
 
 def FaultKind.family : FaultKind → Family
-  | .danglingRef | .refToInactive | .wrongReference => .reference
-  | .duplicateDesignation | .duplicateArticle | .designationGap | .unbalancedParens => .structure
-  | .draftingError => .text
-  | .contradiction | .circular | .undefinedTerm | .impossibleCondition | .numericInconsistency
-  | .conflictingDefinition => .logic
-  | .expired | .sunset | .staleName | .staleCurrency | .heldUnconstitutional => .currency
-
-/-- Parenthesis balance of some words: (final depth, lowest depth reached). -/
-def parenBalance (w : List Char) : Int × Int :=
-  w.foldl (fun (d, lo) c =>
-    let d' := if c = '(' then d + 1 else if c = ')' then d - 1 else d
-    (d', min lo d')) (0, 0)
+  | .danglingRef | .refToRepealed | .refToFuture | .wrongReference | .invalidHjemmel => .reference
+  | .duplicateDesignation | .skippedDesignation | .numeratorMismatch => .numbering
+  | .draftingError => .wording
+  | .contradiction | .circularDefinition | .undefinedTerm | .impossibleCondition | .numbersDisagree
+  | .termTwoMeanings => .logic
+  | .deadlinePassed | .defunctBody | .oldCountyName => .outdated
 
 /-- `m` occurs in `w`. -/
 def infix? : List Char → List Char → Bool
@@ -65,76 +58,101 @@ def actAt (cat : List Act) (ci : Nat) (id : String) : Option Act :=
   | none => none
 
 inductive Evidence where
-  /-- the act at `ci` is in force and has no article `art` -/
-  | noArt (cat : List Act) (ci : Nat) (id art : String)
-  /-- the article at the place exists, act and article in force, and has no subdivision `path` -/
+  /-- the act at `ci` has no paragraf `para`, and it keeps its repealed paragrafs (outcome `missingPara`) -/
+  | noPara (cat : List Act) (ci : Nat) (id para : String)
+  /-- the act at `ci` has no paragraf `para`, and it is known to drop repealed paragrafs (outcome `absent`) -/
+  | absent (cat : List Act) (ci : Nat) (id para : String)
+  /-- the paragraf at the place exists and has no node `path` (outcome `missingSub`) -/
   | noSub (at_ : Loc) (path : String)
-  /-- the place exists and is not in force (repealed, removed, ceased to have effect, suspended) -/
-  | inactive (l : Loc)
-  /-- the act at `ci` exists in the catalogue and is not in force; the reference names it or an article of it -/
-  | actInactive (cat : List Act) (ci : Nat) (id : String)
-  /-- two subdivisions in force of one article in force carry the same path -/
+  /-- the place exists, is not live, and its act, paragraf or node carries status `s` (outcomes `repealed`, `future`) -/
+  | status (l : Loc) (s : Status)
+  /-- two nodes in force of one paragraf in force carry the same path -/
   | duplicate (at_ : Loc) (path : String)
-  /-- two articles of one act carry the same designation -/
-  | dupArt (cat : List Act) (ci : Nat) (id art : String)
-  /-- a designation is skipped: the article has `before` and `after` and not `skipped`, which falls between them -/
+  /-- two paragrafs of one act carry the same designation -/
+  | dupPara (cat : List Act) (ci : Nat) (id para : String)
+  /-- a designation is skipped: the paragraf has `before` and `after` and not `skipped`, which falls between them -/
   | gap (at_ : Loc) (before skipped after : String)
-  /-- the subdivision's own words from a parenthesis that no later ")" closes (up to 120 characters): they open more
-  parentheses than they close (list labels such as "a)" only ever close one, so the count stands) -/
-  | parens (words : List Char)
-  /-- a reading of the quoted words, confirmed by a second, independent reading against the text -/
-  | reading (quote why : String)
-  /-- the same term defined at `other` too, for an overlapping scope that neither definition narrows -/
-  | overlap (other : Loc) (term why : String)
-  /-- the words around `marker` (an amount in old lei, words the Constitutional Court struck; up to 40 characters on
-  each side, from the subdivision's own words); `fact` says why they are not current: the kernel checks that the words
-  carry the marker, the fact is recorded -/
+  /-- the place is the `n`-th ledd of its paragraf, and its label (the numerator "(N)") is not `n` -/
+  | numerator (l : Loc) (n : Nat)
+  /-- the words around `marker` (the name of a defunct body, an old county name), from the node's own words; `fact`
+  says why they are not current: the kernel checks that the words carry the marker, the fact is recorded -/
   | mentions (words marker : List Char) (fact : String)
+  /-- a reading of the quoted words confirmed by a second, independent reading, or a fixed check the structure cannot
+  prove (a reference to an act not in the corpus); the kernel checks only that it quotes words -/
+  | recorded (quote why : String)
   deriving Repr, Inhabited
 
 /-- What the kernel can check about a piece of evidence. For the structural forms this is the fault itself. -/
 def Evidence.check : Evidence → Bool
-  | .noArt cat ci id art =>
+  | .noPara cat ci id p =>
     match actAt cat ci id with
-    | some c => c.status == .inForce && !c.arts.any (fun a => a.id == art)
+    | some c => p != "" && !c.dropsRepealed && !c.paras.any (fun a => a.id == p)
     | none => false
-  | .noSub l p => l.inForce && l.path == "" && (match l.artOf with | some a => !a.has p | none => false)
-  | .inactive l => l.valid && !l.inForce
-  | .actInactive cat ci id =>
+  | .absent cat ci id p =>
     match actAt cat ci id with
-    | some c => c.status != .inForce
+    | some c => p != "" && c.dropsRepealed && !c.paras.any (fun a => a.id == p)
     | none => false
-  | .duplicate l p => l.valid && (match l.artOf with
-      | some a => a.status == .inForce && decide ((a.subs.filter (fun x => x.1 == p && x.2 == .inForce)).length ≥ 2)
+  | .noSub l p => l.valid && l.path == "" && p != "" && (match l.paraOf with | some a => !a.has p | none => false)
+  | .status l s => s != .inForce && l.valid && !l.live && l.carries s
+  | .duplicate l p => l.valid && (match l.paraOf with
+      | some a => a.status == .inForce &&
+          decide ((a.subs.filter (fun x => x.path == p && x.status == .inForce)).length ≥ 2)
       | none => false)
-  | .dupArt cat ci id art =>
+  | .dupPara cat ci id p =>
     match actAt cat ci id with
-    | some c => decide (c.count art ≥ 2)
+    | some c => decide (c.count p ≥ 2)
     | none => false
-  | .gap l a p b => l.valid && (match l.artOf with | some x => x.has a && !x.has p && x.has b | none => false)
-  | .parens w => let (d, _) := parenBalance w; d > 0
-  | .reading q _ => q != ""
-  | .overlap o t _ => o.valid && t != ""
+  | .gap l a p b => a != "" && b != "" && l.valid &&
+      (match l.paraOf with | some x => x.has a && !x.has p && x.has b | none => false)
+  | .numerator l n => l.valid && l.path == "ledd-" ++ toString n &&
+      (match l.subOf with | some x => x.label != toString n | none => false)
   | .mentions w m f => infix? m w && !m.isEmpty && f != ""
+  | .recorded q _ => q != ""
 
 /-- Whether the evidence proves the fault (as opposed to recording a reviewed reading or a fact). -/
 def Evidence.proves : Evidence → Bool
-  | .reading _ _ | .overlap _ _ _ | .mentions _ _ _ => false
+  | .recorded _ _ | .mentions _ _ _ => false
   | _ => true
 
+/-- Whether the evidence is evidence of a fault of kind `k`: a missing paragraf proves a dangling reference or an
+invalid hjemmel, not a repealed one; a repealed target proves `refToRepealed`, not `refToFuture`; and so on. An absent
+paragraf (in an act that drops repealed ones) may be read as either, so the fault reading decides. -/
+def Evidence.fits (e : Evidence) (k : FaultKind) : Bool :=
+  match e with
+  | .noPara .. | .noSub .. => k == .danglingRef || k == .invalidHjemmel
+  | .absent .. => k == .danglingRef || k == .refToRepealed || k == .invalidHjemmel
+  | .status _ s =>
+    (k == .refToRepealed && s == .repealed) || (k == .refToFuture && s == .future) ||
+    (k == .invalidHjemmel && (s == .repealed || s == .future))
+  | .duplicate .. | .dupPara .. => k == .duplicateDesignation
+  | .gap .. => k == .skippedDesignation
+  | .numerator .. => k == .numeratorMismatch
+  | .mentions .. => k.family == .outdated
+  | .recorded .. => k.family != .numbering
+
 structure Fault where
-  /-- stable id (hash of kind, place and words) -/
+  /-- stable id (from `faults.jsonl`) -/
   id : String
   kind : FaultKind
   /-- where the faulty words are -/
   site : Loc
-  /-- the words (quoted from the official text) -/
+  /-- the words (quoted from the text) -/
   words : String
   evidence : Evidence
   /-- one line for a reader -/
   note : String := ""
   deriving Repr, Inhabited
 
-def Fault.ok (f : Fault) : Bool := f.site.valid && f.evidence.check
+def Fault.ok (f : Fault) : Bool := f.site.valid && f.evidence.check && f.evidence.fits f.kind
+
+/-- A reference that does not land on a live place, with the structural evidence of what is there instead: the
+resolver's outcome (`missingPara`, `absent`, `missingSub`, `repealed`, `future`) proved, whether or not it becomes a
+fault. -/
+structure Miss where
+  src : Loc
+  ev : Evidence
+  deriving Repr, Inhabited
+
+def Miss.ok (m : Miss) : Bool := m.src.valid && m.ev.proves && m.ev.check
 
 end NoLaw

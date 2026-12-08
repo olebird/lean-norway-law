@@ -1,55 +1,73 @@
 /-!
-# The kernel: acts, articles, subdivisions, places, references
+# The kernel: acts, paragrafs, the nodes below them, places, references
 
-Everything in `NoLaw` is built on these definitions. The generated modules state the Constitution of Romania (as revised
-in 2003) and every act with force of law in force whose consolidated text is held (the codes, laws, Government emergency
-ordinances (OUG), Government ordinances (OG) and decree-laws) as data (`Act`, `Art`), every cross-reference read from
-their words (`Ref`), every rule (`Norm`, in `Norm.lean`) and every fault found (`Fault`, in `Fault.lean`). Theorems
-beside the data are checked by Lean's kernel with `decide +kernel`.
+Everything in `NoLaw` is built on these definitions. The generated modules state Norwegian law in force (lover and
+sentrale forskrifter from Lovdata's open data) as data: every act with its paragrafs and their ledd, avsnitt, nr.,
+bokstav and other list items (`Act`, `Para`, `Sub`), every reference read from the words (`Ref`), every rule (`Norm`,
+in `Norm.lean`) and every fault found (`Fault`, in `Fault.lean`). Theorems beside the data are checked by Lean's
+kernel with `decide +kernel`.
 
 What a theorem here establishes:
-* `Ref.ok`: the citing subdivision exists, and the cited act, article or subdivision exists and is in force in the
-  official structure (`Ref.ok_sound` states it in terms of `Act.has` and `Act.live`).
-* Fault certificates prove a fault from the official structure (the cited article does not exist in an act in force,
-  the cited subdivision is repealed, two subdivisions carry one designation, ...). Every fault quotes its words.
-* Rule theorems prove that each rule sits on a subdivision that exists and that every subdivision with words of its
-  own is accounted for. The rule's content is a reading of the text, quoted word for word, not a proof.
+* `Ref.ok`: the citing place exists, and the cited act, paragraf or node exists and is live (in force, or elided by
+  Lovdata) in the structure as read (`Ref.ok_sound` states it in terms of `Act.has` and `Act.live`).
+* Fault certificates prove a fault from the structure (the cited paragraf does not exist, the cited node is repealed
+  or not yet in force, two nodes carry one designation, a ledd's number is not its position, ...). Every fault quotes
+  its words.
+* Rule theorems prove that each rule sits on a node that exists and that every node in force with words of its own is
+  accounted for. The rule's content is a reading of the text, quoted word for word, not a proof.
 
-A place (`Loc`) names its act by position in a catalogue bucket (`cat`, `ci`), its article by position in the act
-(`ai`) and its subdivision by position in the article (`idx`), so the kernel checks one entry at each level instead of
-searching; `Loc.valid_has` and `Loc.inForce_live` show that the check at the positions implies the search.
-The catalogue buckets and every act's list of articles are checked against the declarations themselves
+A place (`Loc`) names its act by position in a catalogue bucket (`cat`, `ci`), its paragraf by position in the act
+(`pi`) and its node by position in the paragraf (`idx`), so the kernel checks one entry at each level instead of
+searching; `Loc.valid_sound` and `Loc.live_sound` show that the check at the positions implies the search.
+The catalogue buckets and every act's list of paragrafs are checked against the declarations themselves
 (`NoLaw.Kernel.Index`): a list that leaves out or adds a declaration fails the build.
+
+Designations and paths are kept as Lovdata writes them (SCHEMA.md 1 and 2) and are never parsed here: a paragraf is
+`§3`, `§3-2a`, `§5A-1`, `a5` (artikkel 5); a node is a path of segments `ledd-N` (the N-th ledd, counted by position),
+`avsnitt-N`, `nr-L`, `bokstav-L`, `romertall-L` and `punkt-L`, e.g. `ledd-2/nr-3/bokstav-a`, or `nr-1` for a list
+directly under the paragraf.
 -/
 
 namespace NoLaw
 
-/-- Status of an act or of a subdivision. For an act: in force with a consolidated text (`inForce`), repealed, spent (an
-amending or approving act whose work is done), probably in force but held only as published (`unconsolidated`), or
-not known. For an article or subdivision, as its own consolidated words state it: "Abrogat." (`repealed`),
-"Eliminat." (`removed`, by the law approving an ordinance), "Încetat efecte juridice." (`ceased`, after a
-Constitutional Court decision), "Suspendat." (`suspended`). -/
+/-- Status of an act, a paragraf or a node (SCHEMA.md 3): in force; repealed but still present as a heading,
+"(Opphevet)" or "(Oppheva)"; adopted but not yet in force (`futureLegalArticle`, or an act whose commencement is left to
+the King); or elided, its words left out by Lovdata as "– – –". A node below one that is not in force carries the
+status of the one above it (the generator sees to it). -/
 inductive Status where
-  | inForce | repealed | removed | ceased | suspended | spent | unconsolidated | unknown
+  | inForce | repealed | future | elided
   deriving DecidableEq, Repr, Inhabited
 
-/-- An article: its designation ("41", "15^1", "unic", "IV"), its status, and every subdivision below it as a path
-("alin-3", "alin-3/lit-a", "pct-11/lit-f", "alin-2/lit-b/ln-1") with its status (a subdivision under one not in force is
-not in force). The article's own words, when it has no subdivisions, are its "caput" (path ""). -/
-structure Art where
-  id : String
+/-- A reference to a place with this status lands on law in force. An elided ledd is in force: Lovdata leaves out its
+words, not the ledd. -/
+def Status.live : Status → Bool
+  | .inForce | .elided => true
+  | _ => false
+
+/-- A node below a paragraf: its path ("ledd-2", "ledd-1/bokstav-a", "ledd-3/nr-2/bokstav-b"), its status and its
+label as Lovdata writes it (for a numbered ledd the numerator "(2)", which should equal its position). -/
+structure Sub where
+  path : String
   status : Status
-  subs : List (String × Status)
+  label : String
   deriving Repr, Inhabited
 
-/-- An act: its key ("lege-2003-53", "constitutie-1991", "oug-2019-57"), its status, and its articles in order (empty for an
-act not in force, which the catalogue keeps so that a reference to it is told apart from one to nothing). -/
+/-- A paragraf: its designation ("§3", "§3-2a", "a5"), its status, and every node below it in document order. The
+paragraf itself is the path "". -/
+structure Para where
+  id : String
+  status : Status
+  subs : List Sub
+  deriving Repr, Inhabited
+
+/-- An act: its Lovdata id ("lov/2005-06-17-62", "forskrift/2014-07-01-1019"), its status, whether it is known to drop
+repealed paragrafs entirely instead of keeping them as "(Opphevet)" (valutalova keeps only §§ 4, 7, 8 and 10; a missing
+paragraf there is "absent", SCHEMA.md 3), and its paragrafs in order. -/
 structure Act where
   id : String
   status : Status
-  /-- the year of enactment (signature) -/
-  year : Nat
-  arts : List Art
+  dropsRepealed : Bool
+  paras : List Para
   deriving Repr, Inhabited
 
 /-- The entry at position `i` (from 0). -/
@@ -68,78 +86,84 @@ theorem nth_mem {α : Type} : ∀ (l : List α) (i : Nat) (x : α), nth l i = so
       simp only [nth] at h
       exact List.mem_cons.2 (Or.inr (nth_mem ys i x h))
 
-namespace Art
+namespace Para
 
-/-- The subdivision `path` exists ("" is the caput). -/
-def has (a : Art) (path : String) : Bool :=
-  path == "" || a.subs.any (fun x => x.1 == path)
+/-- The node `path` exists ("" is the paragraf itself). -/
+def has (a : Para) (path : String) : Bool :=
+  path == "" || a.subs.any (fun x => x.path == path)
 
-/-- The subdivision `path` exists and is in force. -/
-def live (a : Art) (path : String) : Bool :=
-  a.status == .inForce && (path == "" || a.subs.any (fun x => x.1 == path && x.2 == .inForce))
+/-- The paragraf is live, and so is its node `path`. -/
+def live (a : Para) (path : String) : Bool :=
+  a.status.live && (path == "" || a.subs.any (fun x => x.path == path && x.status.live))
 
-/-- How many subdivisions carry the path `path` (two means a duplicate designation). -/
-def count (a : Art) (path : String) : Nat :=
-  (a.subs.filter (fun x => x.1 == path)).length
+/-- How many nodes carry the path `path` (two means a duplicate designation). -/
+def count (a : Para) (path : String) : Nat :=
+  (a.subs.filter (fun x => x.path == path)).length
 
-end Art
+end Para
 
 namespace Act
 
-/-- Article `art` exists in the act and has the subdivision `path` ("" with art "" is the act itself). -/
-def has (a : Act) (art path : String) : Bool :=
-  (art == "" && path == "") || a.arts.any (fun x => x.id == art && x.has path)
+/-- Paragraf `para` exists in the act and has the node `path` ("" with para "" is the act itself). -/
+def has (a : Act) (para path : String) : Bool :=
+  (para == "" && path == "") || a.paras.any (fun x => x.id == para && x.has path)
 
-/-- The act is in force, and so are article `art` and its subdivision `path`. -/
-def live (a : Act) (art path : String) : Bool :=
-  a.status == .inForce && ((art == "" && path == "") || a.arts.any (fun x => x.id == art && x.live path))
+/-- The act is live, and so are paragraf `para` and its node `path`. -/
+def live (a : Act) (para path : String) : Bool :=
+  a.status.live && ((para == "" && path == "") || a.paras.any (fun x => x.id == para && x.live path))
 
-/-- How many articles carry the designation `art`. -/
-def count (a : Act) (art : String) : Nat :=
-  (a.arts.filter (fun x => x.id == art)).length
+/-- How many paragrafs carry the designation `para`. -/
+def count (a : Act) (para : String) : Nat :=
+  (a.paras.filter (fun x => x.id == para)).length
 
 end Act
 
-/-- A place in the law. `cat` is the catalogue bucket holding the act and `ci` its position there; `ai` is the article's
-position in the act (`none`: the act itself, with `art` and `path` empty); `idx` the subdivision's position in the
-article (`none`: the caput, with `path` empty). -/
+/-- A place in the law. `cat` is the catalogue bucket holding the act and `ci` its position there; `pi` is the
+paragraf's position in the act (`none`: the act itself, with `para` and `path` empty, as for a `Hjemmel:` header);
+`idx` the node's position in the paragraf (`none`: the paragraf itself, with `path` empty). -/
 structure Loc where
   cat : List Act
   ci : Nat
   act : String
-  ai : Option Nat
-  art : String
+  pi : Option Nat
+  para : String
   path : String
   idx : Option Nat
   deriving Repr, Inhabited
 
 namespace Loc
 
-/-- The article a place names (when it exists). -/
-def artOf (l : Loc) : Option Art :=
+/-- The paragraf a place names (when it exists). -/
+def paraOf (l : Loc) : Option Para :=
   match nth l.cat l.ci with
   | none => none
   | some c =>
-    match l.ai with
+    match l.pi with
     | none => none
-    | some j => nth c.arts j
+    | some j => nth c.paras j
 
-/-- The subdivision at the positions inside article `a` matches the path. -/
-def subOk (a : Art) (path : String) (idx : Option Nat) : Bool :=
+/-- The node a place names (when it exists). -/
+def subOf (l : Loc) : Option Sub :=
+  match l.paraOf, l.idx with
+  | some a, some i => nth a.subs i
+  | _, _ => none
+
+/-- The node at the position inside paragraf `a` matches the path. -/
+def subOk (a : Para) (path : String) (idx : Option Nat) : Bool :=
   match idx with
   | none => path == ""
   | some i =>
     match nth a.subs i with
-    | some x => x.1 == path
+    | some x => x.path == path
     | none => false
 
-def subLive (a : Art) (path : String) (idx : Option Nat) : Bool :=
-  a.status == .inForce &&
+def subLive (a : Para) (path : String) (idx : Option Nat) : Bool :=
+  a.status.live &&
   match idx with
   | none => path == ""
   | some i =>
     match nth a.subs i with
-    | some x => x.1 == path && x.2 == .inForce
+    | some x => x.path == path && x.status.live
     | none => false
 
 /-- The place exists. -/
@@ -148,58 +172,78 @@ def valid (l : Loc) : Bool :=
   | none => false
   | some c =>
     c.id == l.act &&
-    match l.ai with
-    | none => l.art == "" && l.path == ""
+    match l.pi with
+    | none => l.para == "" && l.path == ""
     | some j =>
-      match nth c.arts j with
+      match nth c.paras j with
       | none => false
-      | some a => a.id == l.art && subOk a l.path l.idx
+      | some a => a.id == l.para && subOk a l.path l.idx
 
-/-- The place exists and is in force (the act, the article and the subdivision). -/
-def inForce (l : Loc) : Bool :=
+/-- The place exists and is live (the act, the paragraf and the node). -/
+def live (l : Loc) : Bool :=
   match nth l.cat l.ci with
   | none => false
   | some c =>
-    c.id == l.act && c.status == .inForce &&
-    match l.ai with
-    | none => l.art == "" && l.path == ""
+    c.id == l.act && c.status.live &&
+    match l.pi with
+    | none => l.para == "" && l.path == ""
     | some j =>
-      match nth c.arts j with
+      match nth c.paras j with
       | none => false
-      | some a => a.id == l.art && subLive a l.path l.idx
+      | some a => a.id == l.para && subLive a l.path l.idx
 
-theorem subOk_has {a : Art} {p : String} {i : Option Nat} (h : subOk a p i = true) : a.has p = true := by
+/-- The act, the paragraf or the node at the place carries status `s`. -/
+def carries (l : Loc) (s : Status) : Bool :=
+  match nth l.cat l.ci with
+  | none => false
+  | some c =>
+    c.status == s ||
+    match l.pi with
+    | none => false
+    | some j =>
+      match nth c.paras j with
+      | none => false
+      | some a =>
+        a.status == s ||
+        match l.idx with
+        | none => false
+        | some i =>
+          match nth a.subs i with
+          | some x => x.status == s
+          | none => false
+
+theorem subOk_has {a : Para} {p : String} {i : Option Nat} (h : subOk a p i = true) : a.has p = true := by
   cases i with
   | none =>
     simp only [subOk, beq_iff_eq] at h
-    simp [Art.has, h]
+    simp [Para.has, h]
   | some i =>
     simp only [subOk] at h
     cases hx : nth a.subs i with
     | none => simp [hx] at h
     | some x =>
       simp only [hx, beq_iff_eq] at h
-      simp only [Art.has, Bool.or_eq_true, List.any_eq_true, beq_iff_eq]
+      simp only [Para.has, Bool.or_eq_true, List.any_eq_true, beq_iff_eq]
       exact Or.inr ⟨x, nth_mem _ _ _ hx, h⟩
 
-theorem subLive_live {a : Art} {p : String} {i : Option Nat} (h : subLive a p i = true) : a.live p = true := by
+theorem subLive_live {a : Para} {p : String} {i : Option Nat} (h : subLive a p i = true) : a.live p = true := by
   simp only [subLive, Bool.and_eq_true] at h
   obtain ⟨hs, h⟩ := h
   cases i with
   | none =>
     simp only [beq_iff_eq] at h
-    simp only [Art.live, Bool.and_eq_true, Bool.or_eq_true, beq_iff_eq] at hs ⊢
+    simp only [Para.live, Bool.and_eq_true, Bool.or_eq_true, beq_iff_eq]
     exact ⟨hs, Or.inl h⟩
   | some i =>
     cases hx : nth a.subs i with
     | none => simp [hx] at h
     | some x =>
       simp only [hx, Bool.and_eq_true, beq_iff_eq] at h
-      simp only [Art.live, Bool.and_eq_true, Bool.or_eq_true, List.any_eq_true, beq_iff_eq] at hs ⊢
+      simp only [Para.live, Bool.and_eq_true, Bool.or_eq_true, List.any_eq_true, beq_iff_eq]
       exact ⟨hs, Or.inr ⟨x, nth_mem _ _ _ hx, h⟩⟩
 
-/-- A valid place names an act of the catalogue that has the article and the subdivision. -/
-theorem valid_has {l : Loc} (h : l.valid = true) : ∃ c ∈ l.cat, c.id = l.act ∧ c.has l.art l.path = true := by
+/-- A valid place names an act of the catalogue that has the paragraf and the node. -/
+theorem valid_sound {l : Loc} (h : l.valid = true) : ∃ c ∈ l.cat, c.id = l.act ∧ c.has l.para l.path = true := by
   unfold valid at h
   split at h
   · contradiction
@@ -217,9 +261,9 @@ theorem valid_has {l : Loc} (h : l.valid = true) : ∃ c ∈ l.cat, c.id = l.act
         simp only [Act.has, Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq, List.any_eq_true]
         exact Or.inr ⟨a, nth_mem _ _ _ ha, h.1, subOk_has h.2⟩
 
-/-- A place in force names an act of the catalogue in which the article and the subdivision are in force. -/
-theorem inForce_live {l : Loc} (h : l.inForce = true) : ∃ c ∈ l.cat, c.id = l.act ∧ c.live l.art l.path = true := by
-  unfold inForce at h
+/-- A live place names an act of the catalogue in which the paragraf and the node are live. -/
+theorem live_sound {l : Loc} (h : l.live = true) : ∃ c ∈ l.cat, c.id = l.act ∧ c.live l.para l.path = true := by
+  unfold live at h
   split at h
   · contradiction
   · rename_i c hc
@@ -238,24 +282,24 @@ theorem inForce_live {l : Loc} (h : l.inForce = true) : ∃ c ∈ l.cat, c.id = 
 
 end Loc
 
-/-- A cross-reference read from the words of `src` to `dst`. -/
+/-- A reference read from the words (or the `Hjemmel:` header) at `src` to `dst`. -/
 structure Ref where
   src : Loc
   dst : Loc
   deriving Repr, Inhabited
 
-/-- A reference is sound when the citing subdivision exists and the cited one exists and is in force. -/
-def Ref.ok (r : Ref) : Bool := r.src.valid && r.dst.inForce
+/-- A reference is sound when the citing place exists and the cited one exists and is live. -/
+def Ref.ok (r : Ref) : Bool := r.src.valid && r.dst.live
 
 theorem Ref.ok_sound {r : Ref} (h : r.ok = true) :
-    (∃ c ∈ r.src.cat, c.id = r.src.act ∧ c.has r.src.art r.src.path = true) ∧
-    (∃ c ∈ r.dst.cat, c.id = r.dst.act ∧ c.live r.dst.art r.dst.path = true) := by
+    (∃ c ∈ r.src.cat, c.id = r.src.act ∧ c.has r.src.para r.src.path = true) ∧
+    (∃ c ∈ r.dst.cat, c.id = r.dst.act ∧ c.live r.dst.para r.dst.path = true) := by
   simp only [Ref.ok, Bool.and_eq_true] at h
-  exact ⟨Loc.valid_has h.1, Loc.inForce_live h.2⟩
+  exact ⟨Loc.valid_sound h.1, Loc.live_sound h.2⟩
 
 theorem Ref.all_sound {rs : List Ref} (h : rs.all Ref.ok = true) :
-    ∀ r ∈ rs, (∃ c ∈ r.src.cat, c.id = r.src.act ∧ c.has r.src.art r.src.path = true) ∧
-      (∃ c ∈ r.dst.cat, c.id = r.dst.act ∧ c.live r.dst.art r.dst.path = true) := by
+    ∀ r ∈ rs, (∃ c ∈ r.src.cat, c.id = r.src.act ∧ c.has r.src.para r.src.path = true) ∧
+      (∃ c ∈ r.dst.cat, c.id = r.dst.act ∧ c.live r.dst.para r.dst.path = true) := by
   intro r hr
   exact Ref.ok_sound (List.all_eq_true.1 h r hr)
 
