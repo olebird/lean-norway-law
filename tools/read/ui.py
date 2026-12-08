@@ -14,7 +14,8 @@ reading runner (lane D, tools/read/run.py) rewrites as it goes:
    "recent": [{"act": "...", "para": "...", "kind": "contradiction", "text": "..."}]}
 
 Write it atomically (a temp file in out/read/, then os.replace onto progress.json) so a read never sees half a file.
-Start runs tools/read/run.py once it exists; Stop sends it SIGTERM.
+A job may add "figs": [[label, value], …] to show its own figures and "unit" for the progress line.
+Start runs the chosen job (JOBS: lane D's reading, or tools/read/check.py); Stop sends it SIGTERM.
 """
 import json, os, re, secrets, subprocess, sys, time, urllib.error, urllib.request, webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -22,7 +23,12 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 ENV = os.path.join(ROOT, ".env")
 PROGRESS = os.path.join(ROOT, "out", "read", "progress.json")
-RUNNER = os.path.join(ROOT, "tools", "read", "run.py")
+JOBS = {  # id -> (label, script, arguments)
+    "check": ("Check the issues that need reading (two readings each)", os.path.join(ROOT, "tools", "read", "check.py"), []),
+    "calibrate": ("Test the model on the issues Claude checked", os.path.join(ROOT, "tools", "read", "check.py"),
+                  ["--calibrate"]),
+    "read": ("Read every § (lane D)", os.path.join(ROOT, "tools", "read", "run.py"), []),
+}
 KEY, MODEL = "OPENROUTER_API_KEY", "OPENROUTER_MODEL"
 DEFAULT_MODEL = "meta/muse-ember-1.1:free"
 TOKEN = secrets.token_urlsafe(24)
@@ -106,7 +112,9 @@ def status():
         pass  # mid-write: keep the last good read
     run = state["run"]
     p = state["proc"]
-    return {"key": k, "model": read_env(MODEL) or DEFAULT_MODEL, "run": run, "runner": os.path.exists(RUNNER), "running": bool(p and p.poll() is None)}
+    jobs = [{"id": j, "label": l, "ready": os.path.exists(f)} for j, (l, f, _) in JOBS.items()]
+    return {"key": k, "model": read_env(MODEL) or DEFAULT_MODEL, "run": run, "jobs": jobs,
+            "runner": any(j["ready"] for j in jobs), "running": bool(p and p.poll() is None)}
 
 
 def allowed(headers, method, port):
@@ -171,14 +179,15 @@ class Handler(BaseHTTPRequestHandler):
             write_env(KEY, None)
             state["info"], state["info_at"] = None, 0.0
         elif self.path == "/api/run/start":
-            if not os.path.exists(RUNNER):
-                return self.send(400, {"error": "The reading runner (lane D) isn't built yet"})
+            job = JOBS.get(str(body.get("job", "")))
+            if not job or not os.path.exists(job[1]):
+                return self.send(400, {"error": "That job isn't built yet"})
             if not read_env(KEY):
                 return self.send(400, {"error": "Save a key first"})
             if not status()["running"]:
                 os.makedirs(os.path.dirname(PROGRESS), exist_ok=True)
                 log = open(os.path.join(os.path.dirname(PROGRESS), "run.log"), "a")
-                state["proc"] = subprocess.Popen([sys.executable, RUNNER], cwd=ROOT, stdout=log, stderr=log)
+                state["proc"] = subprocess.Popen([sys.executable, job[1], *job[2]], cwd=ROOT, stdout=log, stderr=log)
         elif self.path == "/api/run/stop":
             if state["proc"] and state["proc"].poll() is None:
                 state["proc"].terminate()
@@ -196,6 +205,7 @@ header{background:var(--red);color:#fff;padding:24px max(5vw,16px)}h1{margin:0;f
 header p{margin:6px 0 0;opacity:.9}main{max-width:900px;margin:0 auto;padding:24px max(4vw,16px);display:grid;gap:24px}
 section{background:var(--panel);border-radius:6px;padding:20px}h2{margin:0 0 12px;font:700 21px Georgia,serif}
 .row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+select{font:15px system-ui;min-height:44px;padding:0 10px;border:1.5px solid var(--line);border-radius:4px;background:var(--bg);color:var(--ink);flex:1 1 280px}
 input{flex:1 1 280px;font:16px ui-monospace,monospace;padding:11px 12px;border:1.5px solid var(--line);border-radius:4px;background:var(--bg);color:var(--ink)}
 button{font:600 15px system-ui;min-height:44px;padding:0 18px;border-radius:4px;border:1.5px solid var(--ink);background:var(--ink);color:var(--bg);cursor:pointer}
 button.ghost{background:transparent;color:var(--ink)}button:disabled{opacity:.4;cursor:default}button:focus-visible,input:focus-visible{outline:3px solid var(--hl);outline-offset:2px}
@@ -209,7 +219,7 @@ button.ghost{background:transparent;color:var(--ink)}button:disabled{opacity:.4;
 ul{margin:8px 0 0;padding:0;list-style:none}li{border-top:1px solid var(--line);padding:10px 0}li b{font-weight:600}
 code{overflow-wrap:anywhere}@media(prefers-reduced-motion:reduce){.bar i{transition:none}}
 </style></head><body>
-<header><h1>Reading run</h1><p>OpenRouter key and progress of the AI reading of every §. This page runs only on this Mac.</p></header>
+<header><h1>Reading run</h1><p>OpenRouter key and progress of the AI runs: checking issues, reading every §. This page runs only on this Mac.</p></header>
 <main>
 <section><h2>OpenRouter key</h2>
  <p id="keyline" class="small">Checking…</p>
@@ -229,7 +239,7 @@ code{overflow-wrap:anywhere}@media(prefers-reduced-motion:reduce){.bar i{transit
  <div id="bar" class="bar"><i id="fill"></i></div><div id="barline" class="small"></div>
  <div id="figs" class="figs"></div>
  <p id="current" class="small"></p>
- <div class="row" style="margin-top:12px"><button id="start">Start</button><button id="stop" class="ghost">Stop</button></div>
+ <div class="row" style="margin-top:12px"><select id="job" aria-label="Which run"></select><button id="start">Start</button><button id="stop" class="ghost">Stop</button></div>
  <div id="runmsg" class="msg"></div>
 </section>
 <section><h2>Latest issues found</h2><ul id="recent"></ul><p id="norecent" class="small">None yet.</p></section>
@@ -266,12 +276,12 @@ function render(s){
  if(st==="running"&&!s.running&&Date.now()-Date.parse(run.updated)>120000)st="stalled";
  $("chip").textContent={running:"Running",done:"Done",stopped:"Stopped",error:"Error",idle:"Not started",stalled:"No update for 2+ min"}[st]||st;$("chip").className="chip "+st;
  const pct=run&&run.total?run.done/run.total*100:0;$("fill").style.width=pct+"%";$("bar").className="bar"+(st==="running"?" run":"");
- $("barline").textContent=run?`${n(run.done)} of ${n(run.total)} § read (${pct.toFixed(1)}%)${eta(run)}`:"";
- const figs=run?[["§ read",n(run.done)],["Issues flagged",n(run.flagged)],["Confirmed by 2nd reading",n(run.confirmed)],["Tokens in / out",`${big(run.tokens_in)} / ${big(run.tokens_out)}`],["Cost this run",usd(run.cost_usd)]]:[];
+ $("barline").textContent=run?`${n(run.done)} of ${n(run.total)} ${run.unit||"§ read"} (${pct.toFixed(1)}%)${eta(run)}${run.model?" · "+run.model:""}`:"";
+ const figs=run&&run.figs?run.figs:run?[["§ read",n(run.done)],["Issues flagged",n(run.flagged)],["Confirmed by 2nd reading",n(run.confirmed)],["Tokens in / out",`${big(run.tokens_in)} / ${big(run.tokens_out)}`],["Cost this run",usd(run.cost_usd)]]:[];
  $("figs").replaceChildren(...figs.map(([l,v])=>{const d=el("div","");d.append(el("b",v),el("span",l));return d}));
- $("current").textContent=run&&run.current&&st==="running"?"Reading "+run.current:"";
+ $("current").textContent=run&&run.current?(st==="running"?"Now: ":"")+run.current:"";
+ const sel=$("job");if(!sel.options.length){for(const j of s.jobs){const o=document.createElement("option");o.value=j.id;o.textContent=j.label+(j.ready?"":" (not built yet)");o.disabled=!j.ready;sel.append(o)}}
  $("start").disabled=!s.runner||!k.saved||s.running;$("stop").disabled=!s.running;
- if(!s.runner)msg("runmsg","The reading pipeline (lane D) isn't built yet. Once it is, Start runs it and this page shows its progress.");
  const rec=(run&&run.recent)||[];$("norecent").hidden=rec.length>0;
  $("recent").replaceChildren(...rec.slice(-12).reverse().map(r=>{const li=el("li","");li.append(el("b",`${r.act||""} ${r.para||""}`),el("span",` · ${r.kind||""}`,"small"),el("div",r.text||""));return li}));
 }
@@ -282,7 +292,7 @@ $("modelform").addEventListener("submit",async e=>{e.preventDefault();try{render
 fetch("/api/models").then(r=>r.json()).then(list=>{MODELS=Object.fromEntries(list.map(m=>[m.id,m]));
  $("models").replaceChildren(...list.map(m=>{const o=document.createElement("option");o.value=m.id;o.label=`${m.name} · ${price(m)}`;return o}));poll()}).catch(()=>{});
 $("remove").addEventListener("click",async()=>{try{render(await call("/api/key/remove"));msg("keymsg","Key removed from .env.")}catch(err){msg("keymsg",err.message,true)}});
-$("start").addEventListener("click",async()=>{try{render(await call("/api/run/start"));msg("runmsg","Started.")}catch(err){msg("runmsg",err.message,true)}});
+$("start").addEventListener("click",async()=>{try{render(await call("/api/run/start",{job:$("job").value}));msg("runmsg","Started.")}catch(err){msg("runmsg",err.message,true)}});
 $("stop").addEventListener("click",async()=>{try{render(await call("/api/run/stop"));msg("runmsg","Stopping…")}catch(err){msg("runmsg",err.message,true)}});
 poll();setInterval(poll,2000);
 }
