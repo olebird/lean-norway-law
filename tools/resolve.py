@@ -1,6 +1,7 @@
 """Resolve lane B's references against lane A's structure and run the mechanical checks (PLAN I1, SCHEMA 6 and 7).
 
-  python3 tools/resolve.py out/i1      # reads catalogue, structure and refs .jsonl there; writes
+  python3 tools/resolve.py out/i1      # reads catalogue, structure and refs .jsonl there (and corpus/ for §§ in a
+                                       # vedlegg, which the structure leaves out); writes
                                        # refs.resolved.jsonl and faults.jsonl there, and results/mechanical.csv
   python3 tools/resolve.py --selftest  # tests/lean rows: every outcome the Lean tests state comes out the same
 
@@ -9,10 +10,12 @@ repealed § on purpose). Each issue has a `confidence`: `high` when the structur
 needs a reading (an act outside the open data, a § not yet in force, an act that drops repealed §§, a gap in §
 numbering).
 """
-import collections, csv, json, os, re, sys
+import collections, csv, hashlib, json, os, re, sys
 
 LIST = ("nr-", "bokstav-", "romertall-", "punkt-")
 LIVE = ("inForce", "elided")
+HISTORY_TITLE = re.compile(r"ikraft|overgang|oppheving|opphevelse|endring", re.I)   # commencement, transition, repeal
+HISTORY_TEXT = re.compile(r"\b(dagjeldende|dagjeldande|oppheves|opphevet|oppheva|lød|tidligere)\b", re.I)
 ROMAN = {"I": 1, "V": 5, "X": 10, "L": 50, "C": 100, "D": 500, "M": 1000}
 PLAIN = {  # the issue in plain words, for the CSV
     "danglingRef": "Refers to a provision that does not exist",
@@ -54,7 +57,7 @@ def unit_key(u):
 
 
 class Corpus:
-    def __init__(self, catalogue, structure):
+    def __init__(self, catalogue, structure, corpus=None):
         self.cat = {d["id"]: d for d in catalogue}
         self.places = collections.defaultdict(set)   # (act, para, path) -> statuses
         self.paths = collections.defaultdict(list)   # (act, para) -> paths below the paragraf
@@ -63,6 +66,8 @@ class Corpus:
         self.amends = set()                          # (act, para) a future amendment adds
         self.pcase = {}                              # (act, para lower-cased) -> para as written
         self.rows = []                               # (act, para, path, kind, label, status, unit) for the checks
+        self.history = set()                         # (act, para) or (act, para, path) about repeal, transition, commencement
+        self.corpus, self.names = corpus, {}         # act -> every data-name="§…" in its source file
         for d in structure:
             a, p, path, k = d["act"], d["para"], d["path"], d["kind"]
             self.cat.setdefault(a, {"id": a})
@@ -72,6 +77,10 @@ class Corpus:
                     self.xml[(a, d["xml_id"])] = (None, "")
                 continue
             self.places[(a, p, path)].add(d["status"])
+            if k == "paragraf" and HISTORY_TITLE.search(d.get("title") or ""):
+                self.history.add((a, p))
+            if HISTORY_TEXT.search(d.get("text") or ""):
+                self.history.add((a, p, path))
             if p and not path:
                 self.pcase.setdefault((a, p.lower()), p)
             if path:
@@ -81,6 +90,16 @@ class Corpus:
             if d.get("amends") and k == "paragraf":
                 self.amends.add((d["amends"], p))
             self.rows.append((a, p, path, k, d["label"], d["status"], d.get("unit")))
+
+    def in_source(self, a, p):
+        """The § is in the act's XML though not in the structure: it sits in a vedlegg (SCHEMA 9: not read)."""
+        f = self.cat[a].get("file")
+        if not (self.corpus and f):
+            return False
+        if a not in self.names:
+            with open(os.path.join(self.corpus, f), encoding="utf-8") as x:
+                self.names[a] = {n.lower() for n in re.findall(r'data-name="(§[^"]+)"', x.read())}
+        return p.lower() in self.names[a]
 
     def where(self, frm):
         """`from` as (act, para, path): given, or found from xml_id, stepping up to the nearest node the structure has."""
@@ -127,6 +146,10 @@ class Corpus:
             s, found = self.place(a, p, path[:len(path) - len(last)] + "punkt-" + last.partition("-")[2])
             if s:
                 return s, found
+        m = re.fullmatch(r"nr-(\d+)(/.*)?", path)   # "§ 5 nr. 2 bokstav c" where the § numbers its ledd, no list
+        if m and self.places.get((a, p, f"ledd-{m.group(1)}")) and not any(
+                re.search(r"(^|/)(nr|punkt)-", q) for q in self.paths[(a, p)]):
+            return self.place(a, p, f"ledd-{m.group(1)}{m.group(2) or ''}")
         if path.startswith(LIST):    # "§ 3 bokstav b" where the list sits in a ledd
             hit = [q for q in self.paths[(a, p)] if re.fullmatch(r"ledd-\d+/" + re.escape(path), q)]
             if hit:
@@ -162,7 +185,7 @@ class Corpus:
             t = dict(t, para=p, path=path)
         if not p:
             return "ok", t
-        if not p.startswith("§") and not re.match(r"(\w+/)?a\d", p):   # an embedded instrument, a table, an anchor
+        if "/" in p or not p.startswith("§") and not re.match(r"a\d", p):   # an embedded instrument, a table, an anchor
             return "unresolved", t
         p = p.rstrip(".")
         p = self.pcase.get((a, p.lower()), p)                         # §68a is §68A
@@ -174,10 +197,17 @@ class Corpus:
         if m and (a, (p + m.group(1)).lower()) in self.pcase:          # "§ 4a" read as § 4 bokstav a
             p = self.pcase[(a, (p + m.group(1)).lower())]
             return best(self.places[(a, p, "")]), dict(t, para=p, path="")
+        m = re.fullmatch(r"(§[\d-]+)([a-z])", p)
+        if not top and m and self.places.get((a, m.group(1), "")):     # "§ 3 d" read as §3d: § 3 bokstav d
+            s, found = self.place(a, m.group(1), "/".join(x for x in (f"bokstav-{m.group(2)}", path) if x))
+            if s:
+                return best(s), dict(t, para=m.group(1), path=found)
         if not top:
             if self.cat[a].get("drops_repealed"):
                 return "absent", t
-            return ("future" if (a, p) in self.amends else "missingPara"), t
+            if (a, p) in self.amends:
+                return "future", t
+            return ("unresolved" if self.in_source(a, p) else "missingPara"), t
         if not path:
             return best(top), t
         s, found = self.place(a, p, path)
@@ -233,6 +263,8 @@ def reference_faults(c, refs, stats):
                 conf, note = "low", "found in plain text with no act named: it may belong to an act mentioned nearby"
             if conf == "high" and frm[1] is None and r["source"] != "hjemmel":
                 conf, note = "low", "found in text outside any §"
+            if conf == "high" and ((a, frm[1]) in c.history or (a, frm[1], frm[2]) in c.history):
+                conf, note = "low", "the § is about repeal, transition or commencement, where old §§ are named on purpose"
             if not live:
                 stats["issues left out: amending act or text not in force"] += 1
                 continue
@@ -259,7 +291,10 @@ def implicit(raw, t, frm):
 def issue(source, o, t):
     """(kind, confidence, note) for one resolved target, or (None, None, None)."""
     hj = source == "hjemmel"
-    if o in ("missingPara", "missingSub", "missingUnit"):
+    if o == "missingUnit":
+        return (("invalidHjemmel" if hj else "danglingRef"), "low",
+                "chapters inside annexes and some part names are not read; check by hand")
+    if o in ("missingPara", "missingSub"):
         return ("invalidHjemmel" if hj else "danglingRef"), "high", None
     if o == "repealed":
         return ("invalidHjemmel" if hj else "refToRepealed"), "high", None
@@ -302,9 +337,9 @@ def numbering_faults(c):
         for (x, (_, before, _)), (y, (_, after, _)) in zip(zip(nums, items), zip(nums[1:], items[1:])):
             if y == x + 2:
                 gap = str(x + 1) if k == "nr" else chr(x + 97)
-                out.append(numbering(a, p, after, "skippedDesignation", "high", f"{k} {gap}",
+                out.append(numbering(a, p, after, "skippedDesignation", "low", f"{k} {gap}",
                                      {"before": before, "skipped": f"{parent}/{k}-{gap}".lstrip("/"), "after": after},
-                                     None))
+                                     "an item may have been repealed and left out of the text"))
     # a § that skips a number inside one chapter: §5, §7 (§ 6 neither present nor marked repealed)
     seq = collections.defaultdict(list)
     for a, p, path, k, label, st, u in rows:
@@ -321,9 +356,17 @@ def numbering_faults(c):
     # a numbered ledd whose number is not its place: "(3)" as the second ledd
     for a, p, path, k, label, st, _ in rows:
         if k == "ledd" and "/" not in path and label and label.isdigit() and label != path[5:]:
-            out.append(numbering(a, p, path, "numeratorMismatch", "high", f"({label})", {"label": label},
-                                 f"ledd {path[5:]} is numbered ({label})"))
+            out.append(numbering(a, p, path, "numeratorMismatch", "low", f"({label})", {"label": label},
+                                 f"ledd {path[5:]} is numbered ({label}); an unnumbered paragraph or table note "
+                                 "in between is also counted as a ledd, which shifts the count"))
     return out
+
+
+def issue_id(x):
+    """The same issue keeps its id from run to run: a hash of where it is, what kind, what it points at."""
+    t = x["evidence"].get("target") or {}
+    key = [x["act"], x["para"], x["path"], x["kind"], t.get("act"), t.get("unit"), t.get("para"), t.get("path"), x["quote"]]
+    return "M" + hashlib.sha1(json.dumps(key, ensure_ascii=False).encode()).hexdigest()[:8]
 
 
 def numbering(a, p, path, kind, conf, quote, ev, note):
@@ -354,9 +397,9 @@ def load(path):
     return [json.loads(l) for l in open(path, encoding="utf-8") if l.strip()]
 
 
-def run(folder, csv_path):
+def run(folder, csv_path, corpus):
     c = Corpus(load(os.path.join(folder, "catalogue.jsonl")),
-               (json.loads(l) for l in open(os.path.join(folder, "structure.jsonl"), encoding="utf-8")))
+               (json.loads(l) for l in open(os.path.join(folder, "structure.jsonl"), encoding="utf-8")), corpus)
     stats = collections.Counter()
     refs = (json.loads(l) for l in open(os.path.join(folder, "refs.jsonl"), encoding="utf-8"))
     with open(os.path.join(folder, "refs.resolved.jsonl"), "w", encoding="utf-8") as f:
@@ -365,7 +408,8 @@ def run(folder, csv_path):
     faults = reference_faults.found + numbering_faults(c)
     order = {"high": 0, "low": 1}
     faults.sort(key=lambda x: (order[x["confidence"]], x["kind"], x["act"], x["para"] or "", x["path"]))
-    faults = [{"id": f"M{i:06d}", **x} for i, x in enumerate(faults, 1)]
+    faults = [{"id": issue_id(x), **x} for x in faults]
+    assert len({x["id"] for x in faults}) == len(faults), "two issues share an id"
     with open(os.path.join(folder, "faults.jsonl"), "w", encoding="utf-8") as f:
         for x in faults:
             f.write(json.dumps(x, ensure_ascii=False) + "\n")
@@ -404,4 +448,5 @@ if __name__ == "__main__":
     if "--selftest" in sys.argv:
         selftest()
     else:
-        run(sys.argv[1], os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "results", "mechanical.csv"))
+        root = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
+        run(sys.argv[1], os.path.join(root, "results", "mechanical.csv"), os.path.join(root, "corpus"))

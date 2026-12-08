@@ -149,7 +149,7 @@ paragraf is `missingPara`.
 | `future` | the target exists with status `future` |
 | `notInCorpus` | the target is a document that is not in the open data, e.g. an act repealed before 2001 or an EU act |
 | `ambiguous` | the name fits more than one document (see `data/titles.jsonl` `ambiguous`), or `act` is `null` |
-| `unresolved` | the words don't give a place: "forrige ledd" in a first ledd, or a target that is not a § (an embedded instrument such as `eøsl`, a table anchor) |
+| `unresolved` | the words don't give a place: "forrige ledd" in a first ledd, a target that is not a § (an embedded instrument such as `eøsl` or `gdpr/a4`, a table anchor), or a § that is in the act's XML only inside a `vedlegg` (section 9: not read) |
 
 `tools/resolve.py` is the resolver. An act id that is not in the catalogue is always `notInCorpus`: the open data
 can't tell a mistyped id from an act outside it, so v1 never writes `missingAct`. Before it calls a place missing, it
@@ -158,11 +158,14 @@ tries the ways a citation leaves a level out:
 - "§ 3 bokstav b" may sit in a ledd (`ledd-1/bokstav-b`).
 - "første ledd" of a paragraf with no ledd rows is the paragraf itself.
 - "nr. 5" may be `punkt-5`, because an `<ol>` with no `type` is a punkt list.
+- "§ 5 nr. 2" is `ledd-2` when the paragraf has no nr or punkt list: it numbers its ledd "1.", "2.".
 - "bokstav c annet ledd": paragraphs inside a list item are not modelled, so it lands on the item.
 - Paragraf ids match whatever their case (`§68a` is `§68A`).
 - Unit labels match whatever their case, and a roman unit number equals the arabic one (`kapvi` = `kapVI` = `kap6`).
 - A § id that names a section of §§ (`§2-1` holding `§2-1-1` …) matches that unit.
-- "§ 4a" read as § 4 bokstav a is `§4a` when that paragraf exists.
+- "§ 4a" read as § 4 bokstav a is `§4a` when that paragraf exists; "§ 3 d" read as `§3d` is § 3 bokstav d when
+  `§3d` does not exist and § 3 has that letter.
+- A § missing from the structure is looked up in the act's XML: if it is there, it is in a `vedlegg`, so `unresolved`.
 
 A node under a repealed or future ledd or paragraf takes that status.
 
@@ -184,8 +187,13 @@ A node under a repealed or future ledd or paragraf takes that status.
 | `outdated` | `deadlinePassed`, `defunctBody`, `oldCountyName` |
 
 - `confidence` (`high` or `low`, mechanical faults only) says whether the structure alone shows it. `low` covers
-  targets outside the open data, `future` and `absent` targets, a § found in plain text with no act or § named (the
-  parser assumed this act), text outside any §, and a gap in § numbering.
+  targets outside the open data, `future`, `absent` and `missingUnit` targets, a § found in plain text with no act or
+  § named (the parser assumed this act), text outside any §, text about repeal, transition or commencement (a § whose
+  title says ikrafttredelse, overgang, oppheving or endring, or a node whose words say dagjeldende, oppheves, lød,
+  tidligere: old §§ are named there on purpose), every `skippedDesignation` (an item may be repealed and left out)
+  and every `numeratorMismatch` (an unnumbered paragraph or table note in between is also counted as a ledd).
+- `id` in `results/mechanical.csv` is `M` and a short hash of the place, kind, target and quote, so the same issue
+  keeps its id from run to run.
 - Faults are only taken from text in force, in documents that are not amending acts ("§ 7 oppheves" points at a
   repealed § on purpose). The same issue at the same place is listed once.
 - `basis` says how the fault is known: `proved` (Lean's kernel checks it), `mechanical` (a fixed check, not proved) or `reading` (an LLM read it and a second reading confirmed it).
