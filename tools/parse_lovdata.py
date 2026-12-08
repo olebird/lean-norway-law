@@ -18,6 +18,9 @@ BLOCK = HEADS | {"br", "p", "div", "td", "th", "tr", "li", "table", "figure", "b
 NOTES = {"footnotereference", "footnotes", "changesToParent"}  # never part of a node's words
 HEADER = {"legalArticleHeader", "futureLegalArticleHeader"}
 ARTICLE = {"legalArticle", "futureLegalArticle"}
+# SCHEMA 4: the integration owner's list of acts that drop repealed paragrafs; never inferred
+DROPS_REPEALED = {json.loads(l)["act"] for l in open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..",
+                                                     "data", "drops_repealed.jsonl"), encoding="utf-8") if l.strip()}
 
 
 def cls(e):
@@ -71,6 +74,7 @@ class Doc:
             "date_in_force": when,  # a single date, or kept as written (SCHEMA 4)
             "ministry": [norm(words(li, False)) for li in head["ministry"].iter("li")] if "ministry" in head else [],
             "hjemmel": [a.get("href") for a in head["basedOn"].iter("a")] if "basedOn" in head else [],
+            "drops_repealed": self.act in DROPS_REPEALED,
             # ponytail: title heuristic; a structural test (no legalArticle of its own) if this misfires
             "amending": bool(re.match(r"(Lov|Forskrift)\w* om (\w+ )?endring", title)),
             "file": rel,

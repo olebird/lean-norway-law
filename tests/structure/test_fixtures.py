@@ -19,6 +19,7 @@ def test_fixtures():
     rows = list(map(json.loads, open(f"{out}/structure.jsonl", encoding="utf-8")))
     at = lambda act, para, path: next(r for r in rows if (r["act"], r["para"], r["path"]) == (act, para, path))
     assert cat["lov/1950-07-14-10"]["date_in_force"] is None and cat["lov/1950-07-14-10"]["lang"] == "nn"
+    assert cat["lov/1950-07-14-10"]["drops_repealed"] and not cat["lov/1988-05-06-22"]["drops_repealed"]
     assert cat["lov/2010-12-17-84"]["amending"] and not cat["lov/2025-05-27-18"]["amending"]
     assert cat["forskrift/2014-07-01-1019"]["hjemmel"][:2] == ["lov/2007-02-16-9/§6", "lov/2007-02-16-9/§9"]
     assert at("lov/2010-12-17-84", "§12-17", "")["amends"] == "lov/2005-06-10-44"
