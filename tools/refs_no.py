@@ -138,7 +138,8 @@ INTERNAL_RE = re.compile(r"denne (paragraf|paragrafen)(?!\w)|dette (kapittel|kap
 TRIGGER = re.compile(rf"§|(?<!\w)(?:kap|lov|forskrift|kgl|kongelig|denne|dette|forrige|foregående|føregåande|neste|siste|same|samme|{ORD})", I)
 STOP_ABBR = {"jf", "jfr", "jamfør", "se", "og", "i", "etter", "nr", "kap", "art", "mv", "ref", "cf", "pkt", "iht", "sml",
              "eller", "samt", "til", "av", "om", "ved", "jfm", "flg", "første", "andre", "annet"}
-STOP_NAME = {"særloven", "særlova", "hovedloven", "underloven", "modelloven", "lovens", "forskriftens"}
+STOP_NAME = {"særloven", "særlova", "hovedloven", "underloven", "modelloven", "endringsloven", "endringslova",
+             "endringsforskriften", "endringsforskrifta", "hovedforskriften", "rammeloven"}
 
 
 TITLE = {}  # act id -> title, filled by load_titles
@@ -307,7 +308,7 @@ class Doc:
         if m and t[p - 1:p] == "(" and t[m.end():m.end() + 1] == ")" and \
                 re.search(rf"(?:{DATE_RE.pattern}|lov om|forskrift om)[^§.;:]*\($", t[max(0, p - 200):p], I):
             m = None  # "lov 10. februar 1967 om … (forvaltningsloven)": the short title of the act just named
-        if m and m.group(1).lower() not in STOP_NAME and not re.match(r"(loven|lova|forskrift)", m.group(1), I):
+        if m and re.sub(r"s$", "", m.group(1).lower()) not in STOP_NAME and not re.match(r"(loven|lova|forskrift)", m.group(1), I):
             name = m.group(1)
             pw = re.search(r"(\w+) $", t[max(0, p - 25):p])
             if pw and lookup(self.titles, pw.group(1) + " " + name):
@@ -408,7 +409,8 @@ class Scan:
             target["range_end"] = {"para": end_para, "path": "", "punktum": None}
         elif alt is not None and alt.end:
             target["range_end"] = {"para": para, "path": "/".join(alt.end[0]), "punktum": alt.end[1]}
-        d.rows.append({"from": {"act": d.act, "xml_id": self.b.xml_id}, "raw": self.t[span[0]:span[1]].replace("\n", " "),
+        raw = re.sub(r"^(?:, | ?og | ?eller | ?samt | ?til | ?– ?)", "", self.t[span[0]:span[1]]).replace("\n", " ")
+        d.rows.append({"from": {"act": d.act, "xml_id": self.b.xml_id}, "raw": raw,
                        "source": src, "href": href, "target": target, "outcome": None, "_span": span})
 
     # ------------------------------------------------------------ qualifiers: "første ledd bokstav a annet punktum"
@@ -553,6 +555,9 @@ class Scan:
             self.emit((s0, qend), {"act": act}, alt=a, para=para, end_para=endp, **src)
         if nxt and qend == nxt[0]:
             return qend  # the next link is read on its own as well
+        mb = re.match(r"(?:, | og | eller )(?=\d)", t[qend:])
+        if s0 != s and mb and self.link_at(qend + mb.end()):
+            self.span_from[qend + mb.end()] = s0  # "denne forskrift <a>§§ 9-5</a> og <a>9-6</a>": both carry the words
         return self.more_items(qend, {"act": act})
 
     def para_chain(self, p, tgt, start=None, src=None):

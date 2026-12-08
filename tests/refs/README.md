@@ -37,6 +37,15 @@ One target is `ACT [§ or unit] [path] [punktum-N]`, separated by spaces. Severa
 
 "og" and "eller" make separate targets. "til" and "–" make one range.
 
+Three rules for edge cases:
+- **A new `§` starts a new reference.** In "§ 3-24, ⟦§ 4-6⟧ og § 4-16" the row is just `. §4-6`. Numbers without their
+  own `§` ("§§ 3, 4 og 6", "§ 14 og 15") belong to one reference. An act named before the first `§` carries on:
+  in "folketrygdloven § 8-2 og ⟦§ 8-3⟧" the row is the folketrygdloven's `§8-3`.
+- **A punktum with no ledd named means this ledd.** "Første punktum" alone in `para` §24 is
+  `. §24 rel:dette-ledd punktum-1`.
+- **A range whose two ends are both links** ("§§ 16-20 til 16-29", both numbers linked): the first link's row is the
+  range `§16-20..§16-29`; the second link's row is just `§16-29`.
+
 ## Worked examples
 
 | Row | `expected` |
