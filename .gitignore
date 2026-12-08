@@ -2,3 +2,5 @@ corpus/
 out/
 .lake/
 __pycache__/
+.env
+.env.*
