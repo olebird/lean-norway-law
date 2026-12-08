@@ -354,8 +354,9 @@ def title_words(t, p, stop):
         m2 = re.match(r" \([^()§]{2,60}\)(?= (?:§|kapittel |kap\. ))", t[p:])
         return p + m2.end() if m2 else p
     n = NEXT.search(t, p, min(stop + 12, p + 220))
-    if not n or n.start() > stop or re.search(r"\. [A-ZÆØÅ]|[;:\n]", t[p:n.start()]):
-        return p
+    if not n or n.start() > stop or re.search(r"\. [A-ZÆØÅ]|[;:\n]", t[p:n.start()]) \
+            or NAME_RE.search(re.sub(r"\([^()]*\)", "", t[p:n.start()])):
+        return p  # no '§' in reach, or the words name another act ("til … etter tjenestepensjonsloven, gjelder §§")
     return n.start()
 
 
@@ -379,7 +380,7 @@ class Scan:
         self.doc, self.b, self.t = doc, b, b.text
         self.links = sorted(b.links)
         self.starts = {s: (s, e, h) for s, e, h in self.links}
-        self.span_from, self.lead, self.carry = {}, {}, (-1, None)
+        self.span_from, self.span_act, self.lead, self.carry = {}, {}, {}, (-1, None)
         doc.last_lov = None
         key = max((k for k in doc.intro if (b.xml_id or "").startswith(k + "-")), key=len, default=None)
         self.intros = [(-1, len(self.t), doc.intro[key])] if key else []
@@ -446,7 +447,7 @@ class Scan:
             target["range_end"] = {"para": para, "path": "/".join(alt.end[0]), "punktum": alt.end[1]}
         if (target["act"] or "").startswith("lov/") and target["act"] != d.act:
             d.last_lov = target["act"]
-        if target["act"] != d.act and (target["act"] or target.get("name")):
+        if target["act"] != d.act and (target["act"] or target.get("name")) and (target["para"] or target.get("unit")):
             self.carry = (span[1], tgt)
         raw = re.sub(r"^(?:, | ?og | ?eller | ?samt | ?til | ?– ?)", "", self.t[span[0]:span[1]]).replace("\n", " ")
         d.rows.append({"from": {"act": d.act, "xml_id": self.b.xml_id}, "raw": raw,
@@ -521,7 +522,8 @@ class Scan:
             q = title_words(t, mend, self.next_link(mend))
             if t.startswith(" ", q) and (PARA_RE.match(t, q + 1) or UNIT_RE.match(t, q + 1)):
                 if self.link_at(q + 1):
-                    self.span_from[q + 1] = p  # the link names the act itself; the words before belong to it
+                    self.span_from[q + 1] = p  # the words before the link belong to its row
+                    self.span_act[q + 1] = tgt
                     return q
                 if PARA_RE.match(t, q + 1):
                     return self.para_chain(q + 1, tgt, start=p, src=src)
@@ -567,12 +569,16 @@ class Scan:
         if parsed is None:
             return e
         act, para, hpath, hpkt, unit = parsed
+        A, w = {"act": act}, self.span_act.get(s)
+        if w and w.get("act") != "." and (w["act"] and not act.startswith(w["act"]) or
+                                           not w["act"] and act not in (lookup(self.doc.titles, w.get("name") or "") or {act})):
+            A = dict(w)  # "lov 17. juli 1925 nr. 11 om Svalbard <a>§ 4</a>" linked to another act: the words win
         src = {"src": "link", "href": h}
         lt, s0 = t[s:e], self.span_from.get(s, s)
         if unit:
             m = re.match(r"(kap|del)(.*)", unit)
             if not m:
-                self.emit((s0, e), {"act": act, "unit": unit}, **src)
+                self.emit((s0, e), dict(A, unit=unit), **src)
                 return e
             mw = UNIT_RE.search(lt)
             w, hn = (mw.group(2).replace(" ", "").lower(), m.group(2).lower()) if mw else ("", "")
@@ -582,22 +588,22 @@ class Scan:
             nxt = self.link_at(e + mr.end()) if mr else None
             p2 = parse_href(nxt[2]) if nxt else None
             if p2 and p2[0] == act and p2[4] and p2[4].startswith(m.group(1)):
-                self.emit((s0, e + mr.end()), {"act": act, "unit": unit}, **src)
+                self.emit((s0, e + mr.end()), dict(A, unit=unit), **src)
                 self.doc.rows[-1]["target"]["range_end"] = {"unit": p2[4], "para": None, "path": "", "punktum": None}
                 return e + mr.end()  # the range end is a link of its own, read next
             units, pos = self.unit_items(e, [[num, None]])
-            self.emit_units(units, {"act": act}, (s0, pos), m.group(1), src)
+            self.emit_units(units, A, (s0, pos), m.group(1), src)
             return pos
         if para is None:
             q = title_words(t, e, self.next_link(e))
             if t.startswith(" §", q) and PARA_RE.match(t, q + 1) and not self.link_at(q + 1):
-                return self.para_chain(q + 1, {"act": act}, start=s0, src=src)
+                return self.para_chain(q + 1, A, start=s0, src=src)
             if t.startswith(" ", q) and UNIT_RE.match(t, q + 1) and not self.link_at(q + 1):
-                return self.unit_chain(q + 1, {"act": act}, start=s0, src=src)
-            self.emit((s0, paren_end(t, e)), {"act": act}, **src)
+                return self.unit_chain(q + 1, A, start=s0, src=src)
+            self.emit((s0, paren_end(t, e)), A, **src)
             return paren_end(t, e)
         if THIS_RE.fullmatch(lt) or NAME_RE.fullmatch(lt):
-            self.emit((s0, e), {"act": act}, **src)
+            self.emit((s0, e), A, **src)
             return e
         m = re.search(rf"§§? ?{PARA}", lt) or re.match(PARA, lt)
         q0, end = (s + m.end() if m else s), e
@@ -628,13 +634,17 @@ class Scan:
                 alts[0].end = (hp2, pk2)
             qend += mr.end()
         for a in alts:
-            self.emit((s0, qend), {"act": act}, alt=a, para=para, end_para=endp, **src)
+            self.emit((s0, qend), A, alt=a, para=para, end_para=endp, **src)
         if nxt and qend == nxt[0]:
+            if A["act"] != act:
+                self.span_act[nxt[0]] = A
             return qend  # the next link is read on its own as well
         mb = re.match(r"(?:, | og | eller )(?=\d)", t[qend:])
         if s0 != s and mb and self.link_at(qend + mb.end()):
             self.span_from[qend + mb.end()] = s0  # "denne forskrift <a>§§ 9-5</a> og <a>9-6</a>": both carry the words
-        return self.more_items(qend, {"act": act}, s0)
+            if A["act"] != act:
+                self.span_act[qend + mb.end()] = A
+        return self.more_items(qend, A, s0)
 
     def para_chain(self, p, tgt, start=None, src=None):
         """'§ 3 første ledd, 4 og 6 i loven' and following '§ N' groups; tgt is the act named before, if any."""
