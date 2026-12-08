@@ -61,3 +61,20 @@ Three rules for edge cases:
 | text "i medhald av lov" (no particular act) | `none` |
 
 Time: about 30 seconds a row, so about 2 hours for 211 rows.
+
+## The labels in `candidates.csv` (AI-checked, 2026-12-08)
+
+Claude wrote the labels; no human has reviewed them. Two labellers, Claude Opus and Claude Sonnet, each labelled all 211 rows blind: they did not see `refs_no.py` or `check.py`. 162 rows got the same confident label from both. A third, blind pass read the law text and settled the other 49 rows, using the conventions below. Where it departs from both labellers, or applies convention 1, 2 or 5, the reason is in `note`. Three rows are `skip` (convention 10): their `expected` is blank, so `check.py` leaves them out, and 208 rows are scored.
+
+These conventions take precedence over the rules above where the two differ:
+
+1. **Label what the words mean.** If the href and the words disagree (the link says §15 but the words say "denne lova", or the link covers "§ 4" of "§ 4a"), the words win.
+2. **Context beyond the ledd counts.** An act named in a list intro ("følgende bestemmelser i forsikringsvirksomhetsloven: § 3-24, ⟦§ 4-6⟧ …") or just before carries on to the row. The `. §4-6` example above is wrong when such an intro exists.
+3. **Narrowing words before a link** ("første og tredje ledd i § 6") belong to the row, like words after it.
+4. **A number with no § and no link of its own after a linked one** ("§ 4 og 9", "kapittel 8 og 9") is a second target on the same row. A later number with its own link is its own row.
+5. **Act ids.** Write the Lovdata id when the act is clear: from the date and number, the context, or a title that fits exactly one act. An act cited by date alone takes the one catalogue document of that date. If none has that date, use the date-only id and note "not in corpus". If several do, write `?`. Use `name:<title>` (spaces as `_`) only when the title fits more than one act and the context does not decide, or fits none (C114). When a date and a short title disagree, the date wins.
+6. **"siste ledd"** is `rel:siste-ledd`, with the § when one is named. "nest siste punktum" is `punktum-nest-siste`.
+7. **A letter after a § number** ("§ 3b"): if the structure has `§3b`, it is the §; otherwise it is `bokstav-b`.
+8. **Roman sub-items** "(i)", "(ii)" are `romertall-i`, `romertall-ii`. "(3)" and "stykket" are ledd.
+9. **A range inside a path** is `ledd-1/bokstav-a..bokstav-c`.
+10. **Out of scope:** a chapter inside an annex ("kapittel 37 i vedlegg I") is `skip`. A budget chapter, a heading, or a general "i lov" naming no act is `none`.
