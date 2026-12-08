@@ -89,9 +89,10 @@ Known misses, where the words alone don't decide:
 - C215: Lovdata's href carries another act onto a bare "§ 5-1".
 - C219: "kapittel 3–19" reads as a range; the resolver can settle it from the target's sub-chapters.
 - C222: "§ 86 og § 87 første eller tredje ledd": the hrefs put the ledd on § 86, and both §§ exist.
+- C088 (drawn row): "tidligere § 4a" needs a § of the previous forskrift.
 
 C220 passes since the parser reads the target act's § list (convention 7 for any act in the corpus).
 
-Labelled per convention 7, not I1's words (C230, C231): I1 wrote `ledd-1/bokstav-a` for "§ 10-42-3 a" and "§ 79
-bokstav a". The words name no ledd, so the label is `bokstav-a` alone. The resolver should accept a bokstav that the
-target holds in its first ledd.
+Disputed (C230, C231): I1 labelled "§ 10-42-3 a" and "§ 79 bokstav a" as `ledd-1/bokstav-a`. The words name no
+ledd, and the parser gives `bokstav-a` alone (convention 7), so both count as misses. The resolver should accept a
+bokstav that the target holds in its first ledd.
