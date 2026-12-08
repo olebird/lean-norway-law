@@ -27,11 +27,11 @@ A full location is `(act, para, path)`. Written out: `lov/1988-05-06-22 §4 ledd
 | Segment | Meaning | Markup | Cited as |
 |---|---|---|---|
 | `ledd-N` | the N-th ledd of the paragraf, counted by position (1-based) | a `legalP` or `numberedLegalP` that is a direct child of the `legalArticle` | "annet ledd", "(2)" |
-| `avsnitt-N` | the N-th paragraph inside a numbered ledd that has a heading, e.g. permitteringslønnsloven § 1 (2) | `legalP` inside a `numberedLegalP` | "(2) første punktum"? **open question**: how these are cited varies; resolve in lane B |
+| `avsnitt-N` | the N-th paragraph inside a numbered ledd that has a heading, e.g. permitteringslønnsloven § 1 (2) | `legalP` inside a `numberedLegalP` | not cited in v1: "(2) første punktum" is read as `ledd-2`, punktum 1 |
 | `nr-L` | list item with an arabic label | `<ol type="1">`, `<li data-name="3.">` | "nr. 3" |
 | `bokstav-L` | list item with a letter label | `<ol type="a">` | "bokstav c" |
 | `romertall-L` | list item with a roman label (`i`, `ii`, `IV`) | `<ol type="i">` or `type="I"` | "(ii)", "IV" |
-| `punkt-L` | list item of any other kind | `<ol>` with no known `type` | "punkt 2" |
+| `punkt-L` | list item of any other kind; a `marginIdArticle` label keeps its dots (`punkt-1.2.1`) | `<ol>` with no known `type`, `marginIdArticle` | "punkt 2" |
 | `punkt-N` | bullet list item, counted by position (1-based); `label` is `"1"`, `"2"`, … | `<ul>`, `<li data-name="-">` (Lovdata's own ids say `…-punkt-N`) | "første strekpunkt" |
 
 Rules:
@@ -58,7 +58,9 @@ The repeal rule matches `(Opphevet)`, `(Oppheva)`, `(Opphevet ved lov 20. juni 2
 
 Some acts drop repealed paragrafs completely. Valutalova (`lov/1950-07-14-10`) holds only §§ 4, 7, 8 and 10, and its
 `miscInformation` says the rest are repealed. A missing paragraf is therefore "absent", not "never existed", unless the
-act's own numbering shows it never existed. The resolver records `absent`, and the fault reading decides.
+act's own numbering shows it never existed. Such acts have `drops_repealed: true` in the catalogue (see 4). The
+resolver records `absent` for a missing paragraf in them, and the fault reading decides. In every other act a missing
+paragraf is `missingPara`.
 
 ## 4. `catalogue.jsonl`: one row per document (written by lane A)
 
@@ -76,6 +78,9 @@ act's own numbering shows it never existed. The resolver records `absent`, and t
   - A missing `dateInForce` (140 documents, valutalova among them) means `inForce` with `date_in_force: null`.
   - A `dateInForce` that is not a date ("Budsjettåret 2026", "Inntektsåret 2021") is kept as written.
 - `hjemmel`: the hrefs in `<dd class="basedOn">`, exactly as written.
+- `drops_repealed`: `true` for the acts listed in `data/drops_repealed.jsonl`, else `false`. That list is kept by the
+  integration owner, and each row quotes the act's `miscInformation` saying its other paragrafs are repealed or left
+  out (5 acts in the corpus, valutalova among them). Nothing infers it from references.
 - `amending`: `true` when the document only changes other acts. Its `futureLegalArticle` rows stay under the amending
   document in `structure.jsonl` with status `future` (fixture `lov/2010-12-17-84`). Lane A adds `"amends": "<act id>"`
   to those rows when the markup names the target. The resolver uses them to tell `future` from `missingPara`.
@@ -112,6 +117,18 @@ act's own numbering shows it never existed. The resolver records `absent`, and t
  "outcome": "ok"}
 ```
 
+- `target` may also hold these keys, which lane B writes and the resolver reads:
+  - `unit`: a chapter or other unit (`kap5`, "kapittel 5"), with `para: null` and `path: ""`.
+  - `path: "rel:<words>"` for a relative ledd (`rel:forrige-ledd`, `rel:siste-ledd`, `rel:dette-ledd`). The resolver
+    replaces it with the real path, worked out from `from`.
+  - `range_end: {"para", "path"}` for "§§ 3-1 til 3-5" or "første til tredje ledd". The resolver writes the range as two
+    rows, one per end, each with `"range": "start"` or `"range": "end"`. What lies between the ends is not checked in v1.
+  - `act: null` when the words don't say which document. Add `name` (e.g. `"forvaltningsloven"`) when a short title
+    fits more than one act.
+  - `punktum`: a number, `"siste"` or `null`. The resolver does not check punktum in v1.
+- **Rows that share a place.** `(act, para, path)` is not unique in 73 acts, and a unit label can repeat within an act.
+  A target that matches several rows takes the best status among them: `ok` if any is in force or `elided`, else
+  `future` if any is future, else `repealed`. A unit target is matched the same way, on the `kapittel` rows with that label.
 - `from` may hold `{"act", "xml_id"}` in place of `para`/`path`. The resolver fills in `para`/`path` from
   `structure.jsonl`, so lane B never computes paths itself.
 - `source` says where the reference was found:
@@ -122,22 +139,24 @@ act's own numbering shows it never existed. The resolver records `absent`, and t
 
 | `outcome` | Meaning |
 |---|---|
-| `ok` | the target exists and is in force |
+| `ok` | the target exists and is in force or `elided` (an elided ledd is in force; Lovdata only leaves its words out) |
 | `missingAct` | no such document in the corpus |
 | `missingPara` | the document exists, the paragraf does not |
 | `missingSub` | the paragraf exists, the ledd, nr or bokstav does not |
+| `missingUnit` | the document exists, the unit (chapter, part) does not |
 | `absent` | as `missingPara`, but the act is known to drop repealed paragrafs (see 3) |
 | `repealed` | the target exists with status `repealed` |
 | `future` | the target exists with status `future` |
 | `notInCorpus` | the target is a document that is not in the open data, e.g. an act repealed before 2001 or an EU act |
-| `ambiguous` | the name fits more than one document (see `data/titles.jsonl` `ambiguous`) |
+| `ambiguous` | the name fits more than one document (see `data/titles.jsonl` `ambiguous`), or `act` is `null` |
 
 ## 7. `faults.jsonl` (written by integration, lane D and lane E)
 
 ```json
 {"id": "F000123", "family": "reference", "kind": "invalidHjemmel", "basis": "proved",
  "act": "forskrift/2014-07-01-1019", "para": null, "path": "", "quote": "Hjemmel: lov 16. februar 2007 nr. 9 § 99",
- "evidence": {"ref": "lov/2007-02-16-9/§99", "outcome": "missingPara"}, "note": null}
+ "evidence": {"target": {"act": "lov/2007-02-16-9", "para": "§99", "path": "", "punktum": null}, "outcome": "missingPara"},
+ "note": null}
 ```
 
 | `family` | `kind` |
@@ -150,6 +169,13 @@ act's own numbering shows it never existed. The resolver records `absent`, and t
 
 - `basis` says how the fault is known: `proved` (Lean's kernel checks it), `mechanical` (a fixed check, not proved) or `reading` (an LLM read it and a second reading confirmed it).
 - `quote` is the exact words the fault rests on.
+- `evidence` by family:
+  - `reference`: `target` (the same shape as in `refs.jsonl`) and its `outcome`.
+  - `numbering`: the fault sits on the offending node (`para`, `path`). `duplicateDesignation`: two nodes with that path
+    in the paragraf, or two paragrafs with that id when `path` is empty; `evidence` is `{}`. `skippedDesignation`:
+    `{"before", "skipped", "after"}`, as paths (or paragraf ids when `path` is empty). `numeratorMismatch`: the node
+    is a `ledd-N` whose `label` is not N; `evidence` is `{"label"}`.
+  - `outdated`: `{"marker"}`, the outdated words, which the `quote` must contain.
 
 ## 8. `rules.jsonl` (written by lane D)
 

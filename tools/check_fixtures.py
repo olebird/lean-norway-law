@@ -8,7 +8,7 @@ import glob, json, re, sys
 KINDS = {"kapittel", "paragraf", "ledd", "avsnitt", "nr", "bokstav", "romertall", "punkt"}
 STATUS = {"inForce", "repealed", "future", "elided"}
 ACT = re.compile(r"^(lov|forskrift)/\d{4}-\d{2}-\d{2}(-\d+)?(-nn)?$")
-SEG = r"(nr|bokstav|romertall|punkt)-[0-9A-Za-zæøå]+"
+SEG = r"(nr|bokstav|romertall|punkt)-[0-9A-Za-zæøå.]+"  # dots: marginIdArticle labels (punkt-1.2.1)
 PATH = re.compile(rf"^(ledd-\d+(/avsnitt-\d+)?(/{SEG})*|{SEG}(/{SEG})*)?$")  # a list may sit directly under the paragraf
 KEY = ("act", "para", "path", "kind", "label", "status", "title", "text_prefix", "tail_prefix")
 
