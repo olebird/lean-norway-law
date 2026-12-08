@@ -6,7 +6,7 @@
 Writes <out>/catalogue.jsonl and <out>/structure.jsonl, and prints what it left out, counted by element class, to
 stderr. Every file is valid XML, so the standard library's ElementTree reads it.
 """
-import collections, glob, json, os, re, sys
+import collections, glob, html, json, os, re, sys
 import xml.etree.ElementTree as ET
 
 KIND = {"nl": "lov", "sf": "forskrift", "del": "delegering", "ins": "instruks", "stv": "stortingsvedtak"}
@@ -24,8 +24,8 @@ def cls(e):
     return e.get("class") or e.tag
 
 
-def norm(s):  # SCHEMA "Text normalisation"; ElementTree has already decoded the entities
-    return re.sub(r"\s+", " ", s or "").strip() or None
+def norm(s):  # SCHEMA "Text normalisation"; unescape again for Lovdata's double-escaped "&amp;Delta;"
+    return re.sub(r"\s+", " ", html.unescape(s or "")).strip() or None
 
 
 def words(e, top=True):
