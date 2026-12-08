@@ -38,3 +38,36 @@ Reproduce with `tools/fetch_corpus.sh && python3 tools/measure_corpus.py`.
 - **Not-yet-in-force text** is marked (`futureLegalArticle`, `dateInForce` = "Kongen bestemmer").
 - **Old and new acts share short titles.** `forvaltningsloven` names both the 1967 act and the 2025 act, and
   `barnelova` names both the 1981 and the 2025 act. 20 names are shared by two laws, 188 by any two documents.
+
+## The whole corpus in Lean (2026-12-08)
+
+Reproduce with `python3 tools/gen_lean.py --structure out/structure.jsonl --catalogue out/catalogue.jsonl --faults
+out/faults.jsonl --out out/lean --root Corpus`, then `sh tools/build_corpus.sh`. The generated Lean is not committed.
+
+| What | Count |
+|---|---:|
+| Acts | 5,933 |
+| Nodes (paragrafs, ledd, list items) | 349,268 |
+| Lean modules | 420 structure, 133 fault (at most 100 faults each), 3 index |
+| Generated Lean | 29 MB |
+| Issues in `results/mechanical.csv` | 13,230 |
+| Issues proved by Lean's kernel | 5,453 |
+| Issues only recorded (basis `mechanical`) | 7,777 |
+| Theorems | 266: `ok` and `proved` in each fault module |
+| Axioms they use | `propext` only (no `sorry`, no `native_decide`) |
+| Clean build, 4 modules at a time | 4 min 13 s; peak 6.6 GB for all Lean processes together, on an 18 GB Mac |
+
+The proved issues: 4,348 references to a § or ledd that is not there, 558 to a repealed §, 285 hjemmel to a repealed or
+missing §, 14 to a § not yet in force, and 248 numbering faults (77 skipped, 2 duplicated, 169 ledd numbers off).
+An issue is proved when its target is a § in the structure. A reference to a chapter or vedlegg is only recorded,
+because the structure does not model them.
+
+**What the kernel caught.** The first full build rejected 115 claims:
+
+- 78 were the generator's fault: the claim sat on a ledd of a § that was repealed whole. It now sits on the §.
+- 31 could not be proved: the target is a chapter or vedlegg, or a § the structure does not have. They are now
+  `mechanical` and only recorded.
+- 6 were false issues: a "skipped" number that is there. 4 were a § in another chapter; 2 were list items stored as
+  1, 3, 2, 4. They are gone from the issue list.
+
+**Not yet in Lean:** the 194,822 references that resolve (`Ref.ok`).

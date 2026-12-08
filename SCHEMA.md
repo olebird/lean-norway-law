@@ -208,6 +208,9 @@ A node under a repealed or future ledd or paragraf takes that status.
 - Faults are only taken from text in force, in documents that are not amending acts ("§ 7 oppheves" points at a
   repealed § on purpose). The same issue at the same place is listed once.
 - `basis` says how the fault is known: `proved` (Lean's kernel checks it), `mechanical` (a fixed check, not proved) or `reading` (an LLM read it and a second reading confirmed it).
+  `proved` is every numbering fault, every `missingPara`, `missingSub` and `absent` target, and a `repealed` or
+  `future` target that is a § in the structure. A target that is a chapter or vedlegg, or a § the structure lacks,
+  is `mechanical`: the structure does not model chapters.
 - `quote` is the exact words the fault rests on.
 - `evidence` by family:
   - `reference`: `target` (the same shape as in `refs.jsonl`) and its `outcome`.

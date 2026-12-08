@@ -136,6 +136,7 @@ Join B's raw references to A's structure and run the mechanical checks:
 ## Integration I2 → Milestone 2 (about 2–3 days)
 - Generate Lean for the full corpus and run `lake build` in batches.
 - **Milestone 2:** every mechanical fault that the structure alone can prove becomes a theorem checked by Lean's kernel.
+  Done 2026-12-08: 5,453 issues proved, the whole corpus builds in about 4 minutes (REPORT.md).
 
 ## R: Full reading run → Milestone 3 (length set by the budget from D4)
 - Run D over every § in force, batched by act. Batches can run in parallel.

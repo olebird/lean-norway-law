@@ -7,7 +7,7 @@ text fails: broken references, invalid hjemmel, numbering faults, outdated bodie
 |---|---|
 | [PLAN.md](PLAN.md) | how the work is organised |
 | [SCHEMA.md](SCHEMA.md) | the data formats the tools share |
-| [REPORT.md](REPORT.md) | corpus numbers and what Lovdata's markup gives |
+| [REPORT.md](REPORT.md) | corpus numbers, what Lovdata's markup gives, and the whole corpus in Lean |
 | [results/](results/) | the issues found (`mechanical.csv`) and how many are real ([precision.md](results/precision.md)) |
 | [fixtures/](fixtures/) | seven documents with their expected structure |
 | `data/titles.jsonl` | short titles and abbreviations mapped to Lovdata IDs |
@@ -24,7 +24,10 @@ python3 tools/parse_lovdata.py corpus --out out     # structure of every act
 python3 tools/refs_no.py corpus -o out/refs.jsonl   # references found in the text
 python3 tools/resolve.py out                # resolve them and write results/mechanical.csv
 python3 tools/read/ui.py                    # page for the OpenRouter key and the AI reading's progress
-lake build                                  # Lean 4.35, core only
+lake build                                  # Lean 4.35, core only: the kernel and the fixtures
+python3 tools/gen_lean.py --structure out/structure.jsonl --catalogue out/catalogue.jsonl \
+    --faults out/faults.jsonl --out out/lean --root Corpus    # the whole corpus in Lean (not committed)
+sh tools/build_corpus.sh                    # the kernel checks every fault with basis "proved"
 ```
 
 ## Licence and sources

@@ -287,7 +287,13 @@ def reference_faults(c, refs, stats):
             if key in seen:
                 continue
             seen.add(key)
-            out.append({"family": "reference", "kind": kind, "basis": "mechanical", "confidence": conf,
+            # the structure alone settles these outcomes, so Lean's kernel checks the fault (`lake build Corpus`); not
+            # when the status comes from a chapter (units are not in the Lean structure) or from an amending act
+            # that adds the § later (the § is not in the structure yet)
+            basis = "proved" if o in ("missingPara", "absent", "missingSub") or (
+                o in ("repealed", "future") and not t.get("unit") and (t["act"], t.get("para"), "") in c.places
+            ) else "mechanical"
+            out.append({"family": "reference", "kind": kind, "basis": basis, "confidence": conf,
                         "act": a, "para": frm[1], "path": frm[2], "quote": r["raw"],
                         "evidence": {"target": t, "outcome": o}, "note": note})
     reference_faults.found = out
@@ -353,7 +359,7 @@ def numbering_faults(c):
         if nums[0] != 1:
             continue
         for (x, (_, before, _)), (y, (_, after, _)) in zip(zip(nums, items), zip(nums[1:], items[1:])):
-            if y == x + 2:
+            if y == x + 2 and x + 1 not in nums:   # 1, 3, 2, 4 is out of order, not a skip
                 gap = str(x + 1) if k == "nr" else chr(x + 97)
                 out.append(numbering(a, p, after, "skippedDesignation", "low", f"{k} {gap}",
                                      {"before": before, "skipped": f"{parent}/{k}-{gap}".lstrip("/"), "after": after},
@@ -364,9 +370,10 @@ def numbering_faults(c):
         m = re.fullmatch(r"§(\d+-)?(\d+)", p) if k == "paragraf" else None
         if m and not c.cat.get(a, {}).get("drops_repealed"):
             seq[(a, u, m.group(1) or "")].append((int(m.group(2)), p))
+    have = {(a, p) for a, p, path, k, *_ in c.rows if k == "paragraf"}
     for (a, u, pre), ps in seq.items():
         for (x, px), (y, py) in zip(ps, ps[1:]):
-            if y == x + 2:
+            if y == x + 2 and (a, f"§{pre}{x + 1}") not in have:   # not when the § sits in another chapter
                 gap = f"§{pre}{x + 1}"
                 out.append(numbering(a, py, "", "skippedDesignation", "low", gap,
                                      {"before": px, "skipped": gap, "after": py},
@@ -388,7 +395,7 @@ def issue_id(x):
 
 
 def numbering(a, p, path, kind, conf, quote, ev, note):
-    return {"family": "numbering", "kind": kind, "basis": "mechanical", "confidence": conf,
+    return {"family": "numbering", "kind": kind, "basis": "proved", "confidence": conf,   # the structure proves it
             "act": a, "para": p, "path": path, "quote": quote, "evidence": ev, "note": note}
 
 
