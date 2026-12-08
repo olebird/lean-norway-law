@@ -158,8 +158,11 @@ tries the ways a citation leaves a level out:
 - "§ 3 bokstav b" may sit in a ledd (`ledd-1/bokstav-b`).
 - "første ledd" of a paragraf with no ledd rows is the paragraf itself.
 - "nr. 5" may be `punkt-5`, because an `<ol>` with no `type` is a punkt list.
-- "§ 5 nr. 2" is `ledd-2` when the paragraf has no nr or punkt list: it numbers its ledd "1.", "2.".
-- "bokstav c annet ledd": paragraphs inside a list item are not modelled, so it lands on the item.
+- "§ 5 nr. 2" is the ledd whose words start "2." or "(2)" (else `ledd-2`) when the paragraf has no nr or punkt list
+  of its own: it numbers its ledd.
+- A ledd or avsnitt below the first level is dropped when nothing matches: paragraphs inside a list item are not
+  modelled ("bokstav c annet ledd" is the item, "nr. 1 andre ledd bokstav d" is `nr-1/bokstav-d`), and a list split by
+  a paragraph sits under `avsnitt-N` (`ledd-8/bokstav-b` is `ledd-8/avsnitt-2/bokstav-b`).
 - Paragraf ids match whatever their case (`§68a` is `§68A`).
 - Unit labels match whatever their case, and a roman unit number equals the arabic one (`kapvi` = `kapVI` = `kap6`).
 - A § id that names a section of §§ (`§2-1` holding `§2-1-1` …) matches that unit.
@@ -188,7 +191,9 @@ A node under a repealed or future ledd or paragraf takes that status.
 
 - `confidence` (`high` or `low`, mechanical faults only) says whether the structure alone shows it. `low` covers
   targets outside the open data, `future`, `absent` and `missingUnit` targets, a § found in plain text with no act or
-  § named (the parser assumed this act), text outside any §, text about repeal, transition or commencement (a § whose
+  § named (the parser assumed this act), a § missing from another act that the citing act has itself (the words may
+  mean its own), text outside any §, text in an act whose title says overgang or ikrafttredelse, text about repeal,
+  transition or commencement (a § whose
   title says ikrafttredelse, overgang, oppheving or endring, or a node whose words say dagjeldende, oppheves, lød,
   tidligere: old §§ are named there on purpose), every `skippedDesignation` (an item may be repealed and left out)
   and every `numeratorMismatch` (an unnumbered paragraph or table note in between is also counted as a ledd).

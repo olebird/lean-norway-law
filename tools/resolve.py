@@ -40,6 +40,14 @@ SPLIT = {  # the same kind, said more exactly by what was found
 }
 
 
+def loose(path):
+    """A path without the levels lists drop: a ledd or avsnitt below the first level ("nr. 1 andre ledd bokstav d"
+    is nr-1/bokstav-d, since paragraphs inside a list item are not modelled; a list split by a paragraph sits under
+    avsnitt-N)."""
+    segs = path.split("/")
+    return "/".join(segs[:1] + [x for x in segs[1:] if not re.fullmatch(r"(ledd|avsnitt)-\d+", x)])
+
+
 def best(statuses):
     """SCHEMA 6, rows that share a place: ok if any is live, else future if any is, else repealed."""
     return "ok" if any(s in LIVE for s in statuses) else "future" if "future" in statuses else "repealed"
@@ -66,6 +74,8 @@ class Corpus:
         self.amends = set()                          # (act, para) a future amendment adds
         self.pcase = {}                              # (act, para lower-cased) -> para as written
         self.rows = []                               # (act, para, path, kind, label, status, unit) for the checks
+        self.numbered = {}                           # (act, para, "2") -> the ledd whose words start "2." or "(2)"
+        self.loose = {}                              # (act, para, loose(path)) -> path
         self.history = set()                         # (act, para) or (act, para, path) about repeal, transition, commencement
         self.corpus, self.names = corpus, {}         # act -> every data-name="§…" in its source file
         for d in structure:
@@ -85,6 +95,10 @@ class Corpus:
                 self.pcase.setdefault((a, p.lower()), p)
             if path:
                 self.paths[(a, p)].append(path)
+                self.loose.setdefault((a, p, loose(path)), path)
+            m = re.match(r"\s*\(?(\d+)[.)]\s", d.get("text") or "") if k == "ledd" and "/" not in path else None
+            if m:
+                self.numbered.setdefault((a, p, m.group(1)), path)
             if d.get("xml_id"):
                 self.xml.setdefault((a, d["xml_id"]), (p, path))
             if d.get("amends") and k == "paragraf":
@@ -146,10 +160,11 @@ class Corpus:
             s, found = self.place(a, p, path[:len(path) - len(last)] + "punkt-" + last.partition("-")[2])
             if s:
                 return s, found
-        m = re.fullmatch(r"nr-(\d+)(/.*)?", path)   # "§ 5 nr. 2 bokstav c" where the § numbers its ledd, no list
-        if m and self.places.get((a, p, f"ledd-{m.group(1)}")) and not any(
-                re.search(r"(^|/)(nr|punkt)-", q) for q in self.paths[(a, p)]):
-            return self.place(a, p, f"ledd-{m.group(1)}{m.group(2) or ''}")
+        m = re.fullmatch(r"nr-(\d+)(/.*)?", path)   # "§ 5 nr. 2 bokstav c" where the § numbers its ledd "2." and
+        if m and not any(q.startswith(("nr-", "punkt-")) for q in self.paths[(a, p)]):   # has no list of its own
+            led = self.numbered.get((a, p, m.group(1))) or f"ledd-{m.group(1)}"
+            if self.places.get((a, p, led)):
+                return self.place(a, p, led + (m.group(2) or ""))
         if path.startswith(LIST):    # "§ 3 bokstav b" where the list sits in a ledd
             hit = [q for q in self.paths[(a, p)] if re.fullmatch(r"ledd-\d+/" + re.escape(path), q)]
             if hit:
@@ -158,12 +173,9 @@ class Corpus:
             rest = path[7:]
             if self.places.get((a, p, rest)):
                 return self.places[(a, p, rest)], rest
-        segs = path.split("/")   # "bokstav c annet ledd": paragraphs inside a list item are not modelled
-        while len(segs) > 1 and re.fullmatch(r"(ledd|avsnitt)-\d+", segs[-1]):
-            segs.pop()
-            s, found = self.place(a, p, "/".join(segs))
-            if s:
-                return s, found
+        found = self.loose.get((a, p, loose(path)))   # "bokstav c annet ledd", a list under avsnitt-N
+        if found:
+            return self.places[(a, p, found)], found
         return None, None
 
     def resolve(self, t, frm):
@@ -263,6 +275,10 @@ def reference_faults(c, refs, stats):
                 conf, note = "low", "found in plain text with no act named: it may belong to an act mentioned nearby"
             if conf == "high" and frm[1] is None and r["source"] != "hjemmel":
                 conf, note = "low", "found in text outside any §"
+            if conf == "high" and o == "missingPara" and t.get("act") != a and c.places.get((a, t.get("para"), "")):
+                conf, note = "low", f"this act has its own {t.get('para')}; the words may mean that one"
+            if conf == "high" and HISTORY_TITLE.search(re.sub(r"\bendring", "", doc.get("title") or "")):
+                conf, note = "low", "the act is about transition or commencement, where old §§ are named on purpose"
             if conf == "high" and ((a, frm[1]) in c.history or (a, frm[1], frm[2]) in c.history):
                 conf, note = "low", "the § is about repeal, transition or commencement, where old §§ are named on purpose"
             if not live:
