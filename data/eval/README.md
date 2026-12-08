@@ -56,6 +56,10 @@ Full tables: `RESULTS.md`. After the second reading, on the 100 §:
 - **Recall 58 %** (21 of 36) under the strict one-to-one rule above; **69 %** if one reported issue may cover several
   gold issues in the same words. The difference is county lists: E060 names four old counties and the pipeline reports
   them as one issue quoting all four.
+- **Precision rests almost entirely on outdated names.** Of the 22 issues reported after the second reading, 19 are
+  outdated body or county names (all right), 1 a passed deadline (right), 1 a wrong reference (right) and 1 a wording
+  issue (wrong). Precision on wording and logic issues is therefore unmeasured (n = 1, 0 right), and their recall is 0
+  of 6. In the full run that matters: in the 475-§ test run, 20 of the 36 confirmed issues were wording or logic.
 - **By family:** outdated body and county names 23 of 24 found; passed deadlines 1 of 5; logic 0 of 3; wording 0 of 3;
   wrong reference 1 of 1. The pipeline is reliable on outdated names and weak on subtle slips in long §
   (E092's 7 500 kg overlap, E094's fine of kr 4500, E100's "Spitsbergestraktaten") and on spent transitional dates.

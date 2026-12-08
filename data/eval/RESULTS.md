@@ -14,6 +14,7 @@ The labeller rows show agreement with the adjudicated gold, which was built from
 | deadline | 15 | 6 | 2 | 2 | 0 | 4 | 100 % | 33 % |
 | dense | 10 | 4 | 1 | 1 | 0 | 3 | 100 % | 25 % |
 
+Precision by family (right of reported): logic 0 of 1, outdated 19 of 19, outdated: deadlines 2 of 2, reference 1 of 1, wording 0 of 1.
 Recall by family (a found issue may cover several gold issues here): logic 0 of 3, outdated names 23 of 24, outdated: deadlines 2 of 5, reference 1 of 1, wording 0 of 3.
 Recall if one found issue may cover several gold issues in the same words (counted after the strict rule, for the county lists): 26 of 36 (72 %).
 
@@ -29,6 +30,7 @@ By §: 20 § flagged, 28 § with a gold issue, 18 in both (precision 90 %, recal
 | deadline | 15 | 6 | 1 | 1 | 0 | 5 | 100 % | 17 % |
 | dense | 10 | 4 | 1 | 1 | 0 | 3 | 100 % | 25 % |
 
+Precision by family (right of reported): outdated 19 of 19, outdated: deadlines 1 of 1, reference 1 of 1, wording 0 of 1.
 Recall by family (a found issue may cover several gold issues here): logic 0 of 3, outdated names 23 of 24, outdated: deadlines 1 of 5, reference 1 of 1, wording 0 of 3.
 Recall if one found issue may cover several gold issues in the same words (counted after the strict rule, for the county lists): 25 of 36 (69 %).
 
@@ -44,6 +46,7 @@ By §: 18 § flagged, 28 § with a gold issue, 17 in both (precision 94 %, recal
 | deadline | 15 | 6 | 9 | 6 | 3 | 0 | 67 % | 100 % |
 | dense | 10 | 4 | 5 | 4 | 1 | 0 | 80 % | 100 % |
 
+Precision by family (right of reported): logic 3 of 4, outdated 24 of 24, outdated: deadlines 5 of 8, reference 1 of 2, wording 3 of 4.
 Recall by family (a found issue may cover several gold issues here): logic 3 of 3, outdated names 24 of 24, outdated: deadlines 5 of 5, reference 1 of 1, wording 3 of 3.
 Recall if one found issue may cover several gold issues in the same words (counted after the strict rule, for the county lists): 36 of 36 (100 %).
 
@@ -59,6 +62,7 @@ By §: 30 § flagged, 28 § with a gold issue, 28 in both (precision 93 %, recal
 | deadline | 15 | 6 | 5 | 5 | 0 | 1 | 100 % | 83 % |
 | dense | 10 | 4 | 5 | 4 | 1 | 0 | 80 % | 100 % |
 
+Precision by family (right of reported): logic 2 of 4, outdated 24 of 24, outdated: deadlines 4 of 4, reference 1 of 2, wording 3 of 3.
 Recall by family (a found issue may cover several gold issues here): logic 2 of 3, outdated names 24 of 24, outdated: deadlines 4 of 5, reference 1 of 1, wording 3 of 3.
 Recall if one found issue may cover several gold issues in the same words (counted after the strict rule, for the county lists): 34 of 36 (94 %).
 

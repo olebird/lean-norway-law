@@ -156,7 +156,16 @@ def score():
             for g in gold[i]["issues"]:
                 if matches(pr[i], [g], False):
                     got[run.FAMILY[g["kind"]] if g["kind"] != "deadlinePassed" else "outdated: deadlines"] += 1
-        out += ["", "Recall by family (a found issue may cover several gold issues here): " + ", ".join(
+        fam_of = lambda k: "outdated: deadlines" if k == "deadlinePassed" else run.FAMILY[k]
+        rep, right = collections.Counter(), collections.Counter()
+        for i in items:
+            for x in pr[i]:
+                rep[fam_of(x["kind"])] += 1
+                right[fam_of(x["kind"])] += any(fam_of(g["kind"]) == fam_of(x["kind"]) and matches([x], [g], False)
+                                                for g in gold[i]["issues"])
+        out += ["", "Precision by family (right of reported): " + ", ".join(
+            f"{f} {right[f]} of {n}" for f, n in sorted(rep.items())) + "."]
+        out += ["Recall by family (a found issue may cover several gold issues here): " + ", ".join(
             f"{f.replace('outdated', 'outdated names', 1) if f == 'outdated' else f} {got[f]} of {n}"
             for f, n in sorted(fam.items())) + ".",
                 f"Recall if one found issue may cover several gold issues in the same words (counted after the "
