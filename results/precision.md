@@ -6,26 +6,39 @@ real, not an issue (the text is fine; the tool missed something), or misread (th
 agent never sees the tool's own structure. Each check uses fresh issues, so the fixes made after one check are
 measured by the next. The verdicts, with the reason for each, are in [checks/](checks/).
 
-## Latest: code 91ffa16, 8 December 2026
+## Latest: code f7c9ec9 (lane B's parser fixes merged), 8 December 2026
 
-**60% real (30 of 50).** At 95%, the true share lies between 46% and 72%. In 2 of the 30 real ones the tool
-linked the cite to the wrong act, though the cited § is gone either way. Counted strictly, it is 56% (28 of 50).
+**52% real (26 of 50).** At 95%, the true share lies between 39% and 65%. That is no measurable change from the
+check before (60%, 46–72%): the parser fixes removed 24 of the 25 misreads found earlier and kept all 51 real
+issues, but this fresh sample found new kinds of misreads.
 
 | Issue | Real | Not an issue | Misread |
 |---|---|---|---|
-| Legal basis (hjemmel) is a repealed provision | 7 | 1 | 0 |
-| Legal basis (hjemmel) is a § that does not exist | 3 | 1 | 0 |
-| Refers to a repealed provision | 10 | 4 | 1 |
-| Refers to a § that does not exist | 5 | 0 | 2 |
-| Refers to a ledd, number or letter that does not exist | 5 | 1 | 10 |
+| Legal basis (hjemmel) is a repealed provision | 11 | 1 | 0 |
+| Legal basis (hjemmel) is a § that does not exist | 1 | 0 | 0 |
+| Refers to a repealed provision | 7 | 1 | 0 |
+| Refers to a § that does not exist | 2 | 0 | 8 |
+| Refers to a ledd, number or letter that does not exist | 5 | 9 | 5 |
 
-- **Hjemmel issues are the strongest: 10 of 12 are real.**
-- **"Ledd, number or letter" is the weakest: 5 of 16.** Half of the misreads cite the regulation's own §, which the
-  parser took as the law's § with the same number ("§ 29 annet ledd nr. 18" in varemerkeforskriften).
-- **"Not an issue" is mostly old §§ named on purpose.** These are rate rules for a past income year, transitional
-  rules, and §§ that lapse by design.
+## By type, last two checks together (100 issues)
 
-The low-confidence rows have not been checked. They need reading before anyone acts on them.
+| Issue | Real | Range (95%) |
+|---|---|---|
+| Legal basis (hjemmel) is a repealed provision | 18 of 20 | 70–97% |
+| Legal basis (hjemmel) is a § that does not exist | 4 of 5 | 38–96% |
+| Refers to a repealed provision | 17 of 23 | 54–87% |
+| **Hjemmel and repealed, together** | **39 of 48 (81%)** | **68–90%** |
+| Refers to a § that does not exist | 7 of 17 | 22–64% |
+| Refers to a ledd, number or letter that does not exist | 10 of 35 | 16–45% |
+| **Missing §, ledd or item, together** | **17 of 52 (33%)** | **22–46%** |
+
+- **Hjemmel and repealed issues are mostly real.** Most of the false ones name an old provision on purpose: a
+  transitional chapter, or a rule for a past round or year.
+- **Missing-target issues are mostly the tool's mistake.** There are three causes:
+  - The parser read the words wrong. Examples: "å" read as a letter, "§ 6-10" meaning §§ 6 to 10, "§ 6-11 a" with
+    the "a" dropped, an old act meant by an old text.
+  - The structure does not hold paragraphs inside a list item, rows of a table, or §§ numbered with a letter.
+  - Lovdata's own links have typos ("bokstrav-b").
 
 ## Earlier checks
 
@@ -33,4 +46,5 @@ The low-confidence rows have not been checked. They need reading before anyone a
 |---|---|---|---|
 | 9371aec | 36% (18/50) | 24–50% | repeal and transition text, annexes, "nr." as a numbered ledd, ledd numbering go low |
 | 774e862 | 42% (21/50) | 29–56% | numbered ledd "12.", lists split by a paragraph, own-§ and transition-act downgrades |
-| 91ffa16 | 60% (30/50) | 46–72% | (latest) |
+| 91ffa16 | 60% (30/50) | 46–72% | lane B: own § vs the law's §, "forskrift til X-loven", full titles |
+| f7c9ec9 | 52% (26/50) | 39–65% | (latest) |
