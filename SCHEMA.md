@@ -17,6 +17,9 @@ All files are JSON Lines, UTF-8, one object per line. `null` means "does not app
 | Paragraf | Lovdata `data-name` of the `legalArticle`, as written | `§3`, `§3-2`, `§3a`, `§3-2a`, `§5A-1`, `§1-2-1`, `a5` (Artikkel 5), `gdpr/a5` (embedded instrument) | `<article class="legalArticle" data-name=…>` |
 | Path inside a paragraf | segments joined by `/`, empty for the paragraf itself | `ledd-2`, `ledd-1/bokstav-a`, `ledd-3/nr-2/bokstav-b`, `ledd-2/avsnitt-1` | see 2 |
 
+Grunnloven is the one refid shared by two documents: the bokmål text (`nl-18140517-000.xml`) is `lov/1814-05-17`, the
+nynorsk text (`nl-18140517-000-nn.xml`) is `lov/1814-05-17-nn`. Links to `lov/1814-05-17` mean the bokmål text.
+
 A full location is `(act, para, path)`. Written out: `lov/1988-05-06-22 §4 ledd-2/avsnitt-2`.
 
 ## 2. Path segments
@@ -29,11 +32,13 @@ A full location is `(act, para, path)`. Written out: `lov/1988-05-06-22 §4 ledd
 | `bokstav-L` | list item with a letter label | `<ol type="a">` | "bokstav c" |
 | `romertall-L` | list item with a roman label (`i`, `ii`, `IV`) | `<ol type="i">` or `type="I"` | "(ii)", "IV" |
 | `punkt-L` | list item of any other kind | `<ol>` with no known `type` | "punkt 2" |
+| `punkt-N` | bullet list item, counted by position (1-based); `label` is `"1"`, `"2"`, … | `<ul>`, `<li data-name="-">` (Lovdata's own ids say `…-punkt-N`) | "første strekpunkt" |
 
 Rules:
 - **A `numberedLegalP` is a ledd.** Its `label` is `data-numerator`. If the numerator is not equal to the position,
   that is a numbering fault candidate. Don't renumber it.
 - **A `leddfortsettelse` (`<p class="leddfortsettelse">`) is not a new ledd.** It is the ledd's words after its list, kept in `tail`.
+- **A list directly under the paragraf (no ledd around it) starts the path**: `nr-1`, `bokstav-a/nr-2`.
 - **`<ol type>` tells a letter `i` from a roman `i`.** Don't guess from the label.
 - **A ledd whose whole text is `– – –` is elided by Lovdata.** It keeps its position and has status `elided`.
 - **Punktum (sentence) is not a path segment.** Lovdata's links sometimes go to `…/ledd/2/setning/1`, but v1
@@ -44,9 +49,12 @@ Rules:
 | Value | Meaning | How it is known |
 |---|---|---|
 | `inForce` | in force | default |
-| `repealed` | repealed, still present as a heading | `legalArticleTitle` is `(Opphevet)` or `(Oppheva)` |
+| `repealed` | repealed, still present as a heading | the paragraf's `legalArticleTitle` or the unit's heading ends in a parenthesis starting with `Opphevet` or `Oppheva`: `\((Opphevet\|Oppheva)\b[^()]*\)\.?$` on the normalised text |
 | `future` | adopted but not yet in force | `futureLegalArticle`, or the act's `dateInForce` is "Kongen bestemmer" with no date |
 | `elided` | text left out by Lovdata | text is `– – –` |
+
+The repeal rule matches `(Opphevet)`, `(Oppheva)`, `(Opphevet ved lov 20. juni 2003 nr. 45).` and `Kapittel 7. (Opphevet)`:
+2,598 paragraf titles and 272 unit headings in the corpus. It applies to `paragraf` and `kapittel` rows.
 
 Some acts drop repealed paragrafs completely. Valutalova (`lov/1950-07-14-10`) holds only §§ 4, 7, 8 and 10, and its
 `miscInformation` says the rest are repealed. A missing paragraf is therefore "absent", not "never existed", unless the
@@ -82,6 +90,8 @@ act's own numbering shows it never existed. The resolver records `absent`, and t
 - `kind`: `kapittel`, `paragraf`, `ledd`, `avsnitt`, `nr`, `bokstav`, `romertall` or `punkt`.
   - A `kapittel` row has `para: null` and `path: ""`, and its `label` is the unit's `data-name`.
   - A `paragraf` row has `path: ""` and its `label` is the `data-name`.
+  - A `section` whose `data-name` starts with `§` and that holds ledd directly (no `legalArticle`, e.g.
+    `forskrift/1999-11-19-1158` §1-1) is a paragraf: it gets a `paragraf` row, not a `kapittel` row.
   - Other rows have the last path segment's label.
 - `unit`: the innermost enclosing unit's `data-name`. It is set on `kapittel` and `paragraf` rows, and `null` on rows inside a paragraf.
 - `title`: the heading of the paragraf or unit, or a numbered ledd's own heading, e.g. "(Arbeidstaker)" becomes `Arbeidstaker`.
