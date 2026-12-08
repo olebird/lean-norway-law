@@ -57,6 +57,10 @@ def blocks(main):
             para = el.get("data-name") or para
         if el.tag == "section":
             unit = el.get("data-name") or unit
+            h = next((c for c in el if c.tag in ("h1", "h2", "h3", "h4", "h5", "h6")), None)
+            mh = re.match(r"\s*(?:Til|Merknad(?:er)? til) § ?(\d+[\w-]*)", "".join(h.itertext())) if h is not None else None
+            if mh:
+                para = "§" + mh.group(1)  # commentary "Til § 16 …": its "andre ledd" is § 16's
         b = Block(el.get("id"), para, unit)
         out.append(b)
         fill(el, b, None, para, unit)
@@ -109,6 +113,7 @@ MONTHS = {m: i for i, ms in enumerate(["jan", "feb", "mar", "apr", "mai", "jun",
           for m in [ms]}
 SEP = r"(?:, | og | eller | samt | til | ?– ?)"
 LEDDN = r"(?:ledd|leddet|leden|ledet|leddene|stykke|stykket)"
+PKT = rf"(?:nest siste|siste|{ORD})"
 I = re.I
 
 PARA = r"\d+[A-Z]?(?:-\d+[A-Z]?)*(?: ?[a-hj-zæø](?![\w])|[a-zæø](?![\w]))?(?![\w]|\.\d|,\d)"
@@ -118,7 +123,9 @@ Q = [  # qualifier kind, regex; the value group is a list of items
     ("num", re.compile(r"\((\d{1,2})\)")),
     ("nr", re.compile(rf"(?:nr\.?|nummer) ?(\d+[a-z]?(?:(?:{SEP}|-)\d+[a-z]?(?![\w]))*)(?![\w]|\.\d)", I)),
     ("bokstav", re.compile(rf"(?:bokstav|bokstavene|litra) ([a-zæøå]\)?(?:{SEP}(?:[a-hj-zæøå]\)?|i\)|i(?=[.,;]|$)))*)(?![\w])", I)),
-    ("punktum", re.compile(rf"({ORD}(?:{SEP}{ORD})*|siste) (?:punktum|punktumet|setning)(?!\w)", I)),
+    ("punktum", re.compile(rf"({PKT}(?:{SEP}{PKT})*) (?:punktum|punktumet|setning)(?!\w)", I)),
+    ("romertall", re.compile(rf"(\([ivx]{{1,4}}\)(?:{SEP}\([ivx]{{1,4}}\))*)(?![\w])")),
+    ("letter", re.compile(rf"([a-hj-zæø](?:{SEP}[a-hj-zæø])*)(?![\w(])")),  # "(1) a eller b": only right after a "(N)"
 ]
 CONT = re.compile(r", | og | eller | samt ")
 UNIT_NOUN = re.compile(r" (?:dager|døgn|dagar|uker|veker|måneder|månader|år|timer|timar|prosent|kroner|kr|ganger|gonger|"
@@ -168,6 +175,7 @@ def lookup(titles, word):
         w = w[:-1]
         tries.append(w)
     tries += [re.sub(r"lova$", "loven", w), re.sub(r"forskrifta$", "forskriften", w), re.sub(r"loven$", "lova", w)]
+    tries += [re.sub(r"(?<=[^aeiouyæøå])j(?=ing)", "", t) for t in tries]  # nn "innkrevjingslova"
     for t in tries:
         if t in titles:
             return titles[t]
@@ -211,8 +219,10 @@ def items(s):
 
 
 def seg(kind, v):
+    if kind == "romertall":
+        return v.strip("()")
     if kind in ("ledd", "punktum"):
-        return ORDS.get(v.lower(), "siste" if v.lower() == "siste" else v)
+        return ORDS.get(v.lower(), v.lower().replace(" ", "-") if "siste" in v.lower() else v)
     return v.lower() if kind == "bokstav" else v
 
 
@@ -262,11 +272,12 @@ class Doc:
 
     def __init__(self, act, kind, lang, root, titles):
         self.act, self.kind, self.lang, self.root, self.titles = act, kind, lang, root, titles
-        self.rows = []
+        self.rows, self.last_lov, self.intro = [], None, {}
         hj = root.find(".//dd[@class='basedOn']")
         self.hjemmel = [a.get("href") for a in hj.iter("a")] if hj is not None else []
         laws = {h.split("/§")[0] for h in self.hjemmel if h.startswith("lov/")}
         self.hjemmel_law = laws.pop() if len(laws) == 1 else None
+        self.paras = {a.get("data-name") for a in root.iter("article") if a.get("class") in ("legalArticle", "futureLegalArticle")}
 
     # ------------------------------------------------------------ acts named in the text
 
@@ -293,6 +304,8 @@ class Doc:
         """An act named at p: (end, target-dict) or None. before_para: only forms that need a '§' after them."""
         m = THIS_RE.match(t, p)
         if m:
+            if m.group(1) and m.group(1).lower().startswith("lov") and not self.act.startswith("lov/") and self.last_lov:
+                return m.end(), {"act": self.last_lov}  # "… i lov 9. juni 1978 nr. 49 … denne lov § 37"
             return m.end(), {"act": self.word_act(m.group(1) or m.group(2))}
         m = DATE_RE.match(t, p)
         if m:
@@ -333,15 +346,15 @@ NEXT = re.compile(r" (?:§|kapittel |kap\. )")
 def title_words(t, p, stop):
     """End of ' om <title words> (name)' or ' av 13. august 1915' after an act mention, if a '§' or 'kapittel'
     follows them in the same sentence; else p."""
-    m = re.match(rf" av \d{{1,2}}\.? {MONTH}\.? \d{{4}}(?: nr\.? ?\d+)?(?= (?:§|kapittel |kap\. ))", t[p:], I)
+    m = re.match(rf"(?: av)? \d{{1,2}}\.? {MONTH}\.? \d{{4}}(?: nr\.? ?\d+)?(?= (?:§|kapittel |kap\. ))", t[p:], I)
     if m:
         return p + m.end()
     m = re.match(r" (?:om|til|for|vedrørende|angående|ang\.|um) ", t[p:], I)
     if not m:
         m2 = re.match(r" \([^()§]{2,60}\)(?= (?:§|kapittel |kap\. ))", t[p:])
         return p + m2.end() if m2 else p
-    n = NEXT.search(t, p, min(stop, p + 220))
-    if not n or re.search(r"\. [A-ZÆØÅ]|[;:\n]", t[p:n.start()]):
+    n = NEXT.search(t, p, min(stop + 12, p + 220))
+    if not n or n.start() > stop or re.search(r"\. [A-ZÆØÅ]|[;:\n]", t[p:n.start()]):
         return p
     return n.start()
 
@@ -366,10 +379,28 @@ class Scan:
         self.doc, self.b, self.t = doc, b, b.text
         self.links = sorted(b.links)
         self.starts = {s: (s, e, h) for s, e, h in self.links}
-        self.span_from = {}
+        self.span_from, self.lead, self.carry = {}, {}, (-1, None)
+        doc.last_lov = None
+        key = max((k for k in doc.intro if (b.xml_id or "").startswith(k + "-")), key=len, default=None)
+        self.intros = [(-1, len(self.t), doc.intro[key])] if key else []
+
+    def find_intros(self):
+        """'følgende straffebud i straffeloven:' names the act of the bare §§ after the colon (to the sentence end),
+        or of the list items below when the block ends with the colon."""
+        t = self.t
+        for m in re.finditer(r"følgende\b[^.:;]{0,80}? i ", t, I):
+            c = t.find(":", m.end())
+            r = self.doc.mention(t, m.end(), False)
+            if c < 0 or re.search(r"\. [A-ZÆØÅ]", t[m.end():c]) or not r or r[1].get("act") in (None, "."):
+                continue
+            stop = re.compile(r"\.(?: [A-ZÆØÅ]|$)").search(t, c)
+            self.intros.append((c, stop.start() if stop else len(t), r[1]))
+            if t.rstrip().endswith(":") and c == len(t.rstrip()) - 1 and self.b.xml_id:
+                self.doc.intro[self.b.xml_id] = r[1]
 
     def run(self):
         t = self.t
+        self.find_intros()
         pos = set(self.starts)
         for rx in (TRIGGER, NAME_RE, ABBR_RE):
             pos |= {m.start() for m in rx.finditer(t)}
@@ -402,6 +433,10 @@ class Scan:
         target = {"act": d.act if act == "." else act, "para": para, "path": "", "punktum": None}
         if alt is not None:
             target["path"], target["punktum"] = "/".join(alt.path), alt.punktum
+        m = re.fullmatch(r"(§\d+(?:-\d+)*) ?([a-zæø])", para or "")
+        if m and target["act"] == d.act and para not in d.paras and m.group(1) in d.paras:
+            target["para"] = m.group(1)  # "§ 3b" where the act has no §3b: § 3 bokstav b
+            target["path"] = "/".join([f"bokstav-{m.group(2)}"] + ([target["path"]] if target["path"] else []))
         for k in ("unit", "name"):
             if tgt.get(k):
                 target[k] = tgt[k]
@@ -409,6 +444,10 @@ class Scan:
             target["range_end"] = {"para": end_para, "path": "", "punktum": None}
         elif alt is not None and alt.end:
             target["range_end"] = {"para": para, "path": "/".join(alt.end[0]), "punktum": alt.end[1]}
+        if (target["act"] or "").startswith("lov/") and target["act"] != d.act:
+            d.last_lov = target["act"]
+        if target["act"] != d.act and (target["act"] or target.get("name")):
+            self.carry = (span[1], tgt)
         raw = re.sub(r"^(?:, | ?og | ?eller | ?samt | ?til | ?– ?)", "", self.t[span[0]:span[1]]).replace("\n", " ")
         d.rows.append({"from": {"act": d.act, "xml_id": self.b.xml_id}, "raw": raw,
                        "source": src, "href": href, "target": target, "outcome": None, "_span": span})
@@ -416,7 +455,7 @@ class Scan:
     # ------------------------------------------------------------ qualifiers: "første ledd bokstav a annet punktum"
 
     def quals(self, p, alt, cur=None, kinds=None):
-        t, alts, pos, got = self.t, [alt], p, False
+        t, alts, pos, got, last = self.t, [alt], p, False, None
         while True:
             hit = None
             for sep in (False, True):
@@ -430,8 +469,10 @@ class Scan:
                     q = ms.end()
                 elif t.startswith(" ", q):
                     q += 1
+                    mf = re.match(r"(?:någjeldende|nåværende) ", t[q:]) if got else None
+                    q += mf.end() if mf else 0
                 for kind, rx in Q:
-                    if kinds and not got and kind not in kinds:
+                    if kinds and not got and kind not in kinds or kind == "letter" and last != "num":
                         continue
                     m = rx.match(t, q)
                     if m and not self.hits_link(q, m.end(), cur):
@@ -442,7 +483,11 @@ class Scan:
             if not hit:
                 return alts, pos
             sep, kind, m = hit
+            if kind == "letter":
+                kind = "bokstav"
             base = alts[-1]
+            if sep and kind == "romertall" and not any(kind_of(x) == kind for x in base.path):
+                sep = False  # "bokstav b, (i) og (ii)": a level below, not a sibling
             if sep:
                 k = "ledd" if kind in ("rel", "num") else kind
                 if k == "punktum":
@@ -453,7 +498,7 @@ class Scan:
                 alts += apply(base, kind, m.group(1))
             else:
                 alts[-1:] = apply(base, kind, m.group(1))
-            pos, got = m.end(), True
+            pos, got, last = m.end(), True, kind
 
     # ------------------------------------------------------------ dispatch
 
@@ -472,19 +517,20 @@ class Scan:
             return m.end()
         r = self.doc.mention(t, p, True)
         if r:
-            mend, tgt = r
+            mend, tgt, src = self.dated(p, *r)
             q = title_words(t, mend, self.next_link(mend))
             if t.startswith(" ", q) and (PARA_RE.match(t, q + 1) or UNIT_RE.match(t, q + 1)):
                 if self.link_at(q + 1):
                     self.span_from[q + 1] = p  # the link names the act itself; the words before belong to it
                     return q
                 if PARA_RE.match(t, q + 1):
-                    return self.para_chain(q + 1, tgt, start=p)
-                return self.unit_chain(q + 1, tgt, start=p)
+                    return self.para_chain(q + 1, tgt, start=p, src=src)
+                return self.unit_chain(q + 1, tgt, start=p, src=src)
             r = self.doc.mention(t, p, False)
             if r:
-                self.emit((p, paren_end(t, r[0])), r[1])
-                return paren_end(t, r[0])
+                mend, tgt, src = self.dated(p, *r)
+                self.emit((p, paren_end(t, mend)), tgt, **(src or {}))
+                return paren_end(t, mend)
             return None
         if UNIT_RE.match(t, p):
             return self.unit_chain(p, None)
@@ -492,6 +538,27 @@ class Scan:
             if kind in ("ledd", "rel", "punktum") and rx.match(t, p):
                 return self.internal(p)
         return None
+
+    def dated(self, p, end, tgt):
+        """(end, tgt, src): a date right after a title ('… (revisorloven) av 15. januar 1999 nr. 2') names the act."""
+        t, src = self.t, None
+        m = re.match(r" ?av ", t[end:])
+        if not m or tgt.get("act") == ".":
+            return end, tgt, src
+        q = end + m.end()
+        lk, pr = self.link_at(q), None
+        if lk:
+            pr = parse_href(lk[2])
+            if pr and pr[1] is None and pr[4] is None:
+                return lk[1], {"act": pr[0]}, {"src": "link", "href": lk[2]}
+            return end, tgt, src
+        md = DATE_RE.match(re.match(r"\w+", t[p:]).group() + " " + t[q:])
+        if md:
+            w, d, mon, y, nr = md.groups()
+            k = "lov" if w.lower().startswith("lov") else "forskrift"
+            act = f"{k}/{y}-{MONTHS[mon[:3].lower()]:02d}-{int(d):02d}" + (f"-{nr}" if nr else "")
+            return q + md.end() - len(w) - 1, {"act": act}, src
+        return end, tgt, src
 
     # ------------------------------------------------------------ the three shapes
 
@@ -505,17 +572,21 @@ class Scan:
         if unit:
             m = re.match(r"(kap|del)(.*)", unit)
             if not m:
-                self.emit((s, e), {"act": act, "unit": unit}, **src)
+                self.emit((s0, e), {"act": act, "unit": unit}, **src)
                 return e
+            mw = UNIT_RE.search(lt)
+            w, hn = (mw.group(2).replace(" ", "").lower(), m.group(2).lower()) if mw else ("", "")
+            num = mw.group(2) if mw and m.group(1) == "kap" and not (w.startswith(hn) or hn.startswith(w)) else m.group(2)
+            unit = m.group(1) + num  # "kapittel VI" linked as kap6: the words win
             mr = re.match(r" til | ?– ?", t[e:])
             nxt = self.link_at(e + mr.end()) if mr else None
             p2 = parse_href(nxt[2]) if nxt else None
             if p2 and p2[0] == act and p2[4] and p2[4].startswith(m.group(1)):
-                self.emit((s, e + mr.end()), {"act": act, "unit": unit}, **src)
+                self.emit((s0, e + mr.end()), {"act": act, "unit": unit}, **src)
                 self.doc.rows[-1]["target"]["range_end"] = {"unit": p2[4], "para": None, "path": "", "punktum": None}
                 return e + mr.end()  # the range end is a link of its own, read next
-            units, pos = self.unit_items(e, [[m.group(2), None]])
-            self.emit_units(units, {"act": act}, (s, e), m.group(1), src, first_only_span=pos)
+            units, pos = self.unit_items(e, [[num, None]])
+            self.emit_units(units, {"act": act}, (s0, pos), m.group(1), src)
             return pos
         if para is None:
             q = title_words(t, e, self.next_link(e))
@@ -525,6 +596,9 @@ class Scan:
                 return self.unit_chain(q + 1, {"act": act}, start=s0, src=src)
             self.emit((s0, paren_end(t, e)), {"act": act}, **src)
             return paren_end(t, e)
+        if THIS_RE.fullmatch(lt) or NAME_RE.fullmatch(lt):
+            self.emit((s0, e), {"act": act}, **src)
+            return e
         m = re.search(rf"§§? ?{PARA}", lt) or re.match(PARA, lt)
         q0, end = (s + m.end() if m else s), e
         if re.search(r"\d$", lt):
@@ -541,6 +615,8 @@ class Scan:
                     a.path = list(hpath)  # the href is narrower than, or disagrees with, the words: trust the href
                 if a.punktum is None:
                     a.punktum = hpkt
+        if s in self.lead and len(alts) == 1 and alts[0].punktum is None:
+            alts = [Alt(alts[0].path, a.punktum) for a in self.lead[s]]
         endp = None
         mr = re.match(r" til | ?– ?", t[qend:])
         nxt = self.link_at(qend + mr.end()) if mr else None
@@ -558,7 +634,7 @@ class Scan:
         mb = re.match(r"(?:, | og | eller )(?=\d)", t[qend:])
         if s0 != s and mb and self.link_at(qend + mb.end()):
             self.span_from[qend + mb.end()] = s0  # "denne forskrift <a>§§ 9-5</a> og <a>9-6</a>": both carry the words
-        return self.more_items(qend, {"act": act})
+        return self.more_items(qend, {"act": act}, s0)
 
     def para_chain(self, p, tgt, start=None, src=None):
         """'§ 3 første ledd, 4 og 6 i loven' and following '§ N' groups; tgt is the act named before, if any."""
@@ -581,7 +657,7 @@ class Scan:
                 a, z = it[0][1:].split("-")
                 it[0], it[2] = "§" + a, "§" + z
             groups.append([start if start is not None and not groups else q, pos, items_])
-            ms = re.match(r"(, | og | eller | samt )(?=§)", t[pos:])
+            ms = re.match(r"(, | og | eller | samt | til | ?– ?)(?=§)", t[pos:])
             if not ms:
                 break
             q = pos + ms.end()
@@ -589,13 +665,22 @@ class Scan:
             return None
         end = groups[-1][1]
         if tgt is None:
-            tgt, end, src = self.suffix_act(end, src)
-            groups[-1][1] = end
+            tgt, end2, src = self.suffix_act(end, src)
+            if end2 == end and tgt.get("act") == ".":
+                tgt = self.context_act(groups[0][0]) or tgt
+            groups[-1][1] = end = end2
         for gs, ge, items_ in groups:
             for para, alts, endp in items_:
                 for a in alts:
                     self.emit((gs, ge), tgt, alt=a, para=para, end_para=endp, **(src or {}))
         return end
+
+    def context_act(self, p):
+        """The act of a bare '§ N' with no act of its own: carried from the reference just before it in a list
+        ('… (skatteloven) § 44, § 45'), else from a list intro ('følgende … i straffeloven:')."""
+        if re.fullmatch(r"(?:, | og | eller | samt )", self.t[self.carry[0]:p]):
+            return dict(self.carry[1])
+        return next((dict(a) for c, z, a in self.intros if c < p <= z), None)
 
     def bare_items(self, pos, items_):
         """Items after the first without their own '§': ', 4 og 6', ' til 3-5', ' – § 25'."""
@@ -607,7 +692,11 @@ class Scan:
             rng = ms.group().strip() in ("til", "–")
             q = ms.end()
             if rng and t.startswith("§", q):
-                q = PARA_RE.match(t, q).start(2) if PARA_RE.match(t, q) else q
+                mp = PARA_RE.match(t, q)
+                if mp and not self.hits_link(q, mp.end()):
+                    items_[-1][2] = norm_para(mp.group(2))
+                    return pos  # para_chain reads the end as its own reference
+                q = mp.start(2) if mp else q
             mi = re.compile(PARA).match(t, q)
             if not mi or q in self.starts or self.hits_link(q, mi.end()) or UNIT_NOUN.match(t, mi.end()):
                 return pos
@@ -618,13 +707,13 @@ class Scan:
             alts, pos = self.quals(mi.end(), Alt())
             items_.append([norm_para(mi.group()), alts, None])
 
-    def more_items(self, pos, tgt):
-        """Bare items after a link: '<a>§§ 3-1</a> første ledd, 3-2 andre ledd'."""
+    def more_items(self, pos, tgt, start):
+        """Bare items after a link: '<a>§§ 3-1</a> første ledd, 3-2 andre ledd'. They share the link's row."""
         items_ = [[None, [Alt()], None]]
         end = self.bare_items(pos, items_)
         for para, alts, endp in items_[1:]:
             for a in alts:
-                self.emit((pos, end), tgt, alt=a, para=para, end_para=endp)
+                self.emit((start, end), tgt, alt=a, para=para, end_para=endp)
         if items_[0][2]:  # a range end after the link: '<a>§ 3</a> til 5'
             for r in self.doc.rows[::-1]:
                 if r["_span"][1] == pos:
@@ -657,6 +746,8 @@ class Scan:
         if re.search(r"vedlegg [\dIVXL]+[A-Za-z]? ?$", t[max(0, p - 20):p], I) or \
                 re.match(r" (?:i|til) (?:del \S+ i )?vedlegg", t[m.end():], I):
             return m.end()
+        if re.match(r",? post \d", t[m.end():]):
+            return m.end()  # "kap. 553, post 60": a budget chapter
         if tgt is None and re.search(r"(?:\b[A-ZÆØÅ]{2,}[\w/-]*|\w+(?<!lov)(?<!forskrift)(?:ens|ets|as)) $", t[max(0, p - 30):p]):
             return m.end()  # "SOLAS kapittel III", "forordningens kapittel 2": a chapter of something else
         units, pos = self.unit_items(m.end(), [[m.group(2), None]])
@@ -679,10 +770,9 @@ class Scan:
                 units.append([mi.group(), None])
             pos = mi.end()
 
-    def emit_units(self, units, tgt, span, prefix, src, first_only_span=None):
-        for i, (u, z) in enumerate(units):
-            sp = span if i == 0 or first_only_span is None else (span[1], first_only_span)
-            self.emit(sp, dict(tgt, unit=prefix + u.replace(" ", "")), **(src if i == 0 or first_only_span is None else {}) if src else {})
+    def emit_units(self, units, tgt, span, prefix, src):
+        for i, (u, z) in enumerate(units):  # only the first unit is the link's; "og 9" after it is text
+            self.emit(span, dict(tgt, unit=prefix + u.replace(" ", "")), **(src or {} if i == 0 else {}))
             if z:
                 self.doc.rows[-1]["target"]["range_end"] = {"unit": prefix + z.replace(" ", ""), "para": None, "path": "", "punktum": None}
 
@@ -692,7 +782,7 @@ class Scan:
         alts, end = self.quals(p, Alt(), kinds=("ledd", "rel", "punktum"))
         if end == p:
             return None
-        if re.search(r"(?:nytt|nye|ny) $", t[max(0, p - 5):p], I):
+        if re.search(r"(?:nytt|nye|ny) $", t[max(0, p - 5):p], I) and not t.startswith(" i ", end):
             return end  # "nytt tredje punktum": an amendment adds it, nothing is cited
         if t.startswith(" i ", end):
             q = end + 3
@@ -703,6 +793,9 @@ class Scan:
                 for a in alts:
                     self.emit((p, lk[1]), {"act": act}, alt=a, para=para, src="link", href=lk[2])
                 return lk[1]
+            if lk and parse_href(lk[2]) and parse_href(lk[2])[1] and all(a.punktum is not None and not a.path for a in alts):
+                self.lead[lk[0]], self.span_from[lk[0]] = alts, p  # "tredje punktum i <a>§ 13</a> første ledd"
+                return q
             m = PARA_RE.match(t, q)
             if m and not lk:
                 n = len(self.doc.rows)
@@ -714,10 +807,15 @@ class Scan:
                         self.emit((p, stop), {"act": r["target"]["act"]}, alt=a, para=r["target"]["para"], src=r["source"], href=r["href"])
                         self.doc.rows[-1]["target"].update({k: v for k, v in r["target"].items() if k in ("name",)})
                 return stop
+        tgt, para = {"act": "."}, self.b.para
+        mb = re.search(rf"§ ?({PARA}) (?:bortsett fra|unntatt|med unntak av) $", t[max(0, p - 40):p])
+        prev = [r for r in self.doc.rows if r["from"]["xml_id"] == self.b.xml_id and r["_span"] and r["_span"][1] <= p]
+        if mb and prev and prev[-1]["target"]["para"] == norm_para(mb.group(1)):
+            tgt, para = {"act": prev[-1]["target"]["act"]}, prev[-1]["target"]["para"]  # an exception to the § just named
         for a in alts:
             if a.punktum is not None and not a.path:
                 a.path = ["rel:dette-ledd"]
-            self.emit((p, end), {"act": "."}, alt=a, para=self.b.para)
+            self.emit((p, end), tgt, alt=a, para=para)
         return end
 
 
