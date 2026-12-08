@@ -1,6 +1,6 @@
 # Labelled references (lane B's done check)
 
-`candidates.csv` holds 211 reference strings from the corpus. Lane B passes when `tools/refs_no.py` gets at least
+`candidates.csv` holds 220 reference strings from the corpus (211 drawn, 9 added from I1's check; see the end). Lane B passes when `tools/refs_no.py` gets at least
 95 % of them exactly right: `python3 tests/refs/check.py`.
 
 `make_candidates.py` drew them with fixed quotas per `bucket` (see the script). **Never rerun it over the labelled
@@ -78,3 +78,10 @@ These conventions take precedence over the rules above where the two differ:
 8. **Roman sub-items** "(i)", "(ii)" are `romertall-i`, `romertall-ii`. "(3)" and "stykket" are ledd.
 9. **A range inside a path** is `ledd-1/bokstav-a..bokstav-c`.
 10. **Out of scope:** a chapter inside an annex ("kapittel 37 i vedlegg I") is `skip`. A budget chapter, a heading, or a general "i lov" naming no act is `none`.
+
+## Rows added from I1's blind check (AI-checked, 2026-12-08)
+
+C212–C220 (bucket `I1`) are 9 parser misreads that an AI blind check of the resolver's issue list found. Their
+`expected` is I1's reading. 217 rows are scored in all. C215, C219 and C220 are known misses: the words alone don't
+decide them (Lovdata's href carries another act onto a bare § 5-1; "kapittel 3–19" reads as a range; whether
+petroleumsskatteloven has a § 3d). The resolver can settle C219 and C220 from the target act's structure.
