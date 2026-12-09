@@ -29,7 +29,8 @@ noncomputable def misses : List Miss := [⟨⟨NoLaw.S.forskrift_2014.cat, 0, "f
   ⟨⟨NoLaw.S.forskrift_2025.cat, 0, "forskrift/2025-06-24-1308", none, "", "", none⟩, .status ⟨NoLaw.S.lov_1988.cat, 0, "lov/1988-05-06-22", some 4, "§3b", "", none⟩ .repealed⟩,
   ⟨⟨NoLaw.S.lov_1950.cat, 0, "lov/1950-07-14-10", some 3, "§10", "ledd-1", some 0⟩, .absent NoLaw.S.lov_1950.cat 0 "lov/1950-07-14-10" "§2"⟩,
   ⟨⟨NoLaw.S.lov_1988.cat, 0, "lov/1988-05-06-22", some 5, "§4", "ledd-1/avsnitt-1", some 1⟩, .noPara NoLaw.S.lov_1988.cat 0 "lov/1988-05-06-22" "§9"⟩,
-  ⟨⟨NoLaw.S.lov_2025.cat, 0, "lov/2025-05-27-18", some 4, "§5", "ledd-1", some 0⟩, .status ⟨NoLaw.S.lov_2010.cat, 0, "lov/2010-12-17-84", some 0, "§12-17", "", none⟩ .future⟩]
+  ⟨⟨NoLaw.S.lov_2025.cat, 0, "lov/2025-05-27-18", some 4, "§5", "ledd-1", some 0⟩, .status ⟨NoLaw.S.lov_2010.cat, 0, "lov/2010-12-17-84", some 0, "§12-17", "", none⟩ .future⟩,
+  ⟨⟨NoLaw.S.lov_2099.cat, 0, "lov/2099-12-31-1", some 5, "§6", "ledd-1", some 0⟩, .status ⟨NoLaw.S.lov_2099.cat, 1, "lov/2099-12-31-2", some 0, "§1", "", none⟩ .future⟩]
 
 /-- Every reference here starts at a place that exists and lands on one that is live. -/
 theorem ok : refs.all Ref.ok = true := by decide +kernel

@@ -472,6 +472,9 @@ def selftest():
     assert c.relative("rel:dette-ledd/bokstav-a", "lov/2099-12-31-1", "§1", frm) == "ledd-2/bokstav-a"
     assert c.relative("rel:forrige-ledd", "lov/2099-12-31-1", "§1", ("lov/2099-12-31-1", "§1", "ledd-1")) is None
     assert c.where({"act": "a", "xml_id": "kapittel-1-paragraf-2-ledd-1-punkt-3-ledd-1"}) == ("a", None, "")
+    # a § that names a section of §§ (a kapittel row labelled "§7") is that unit: units are not in the Lean structure
+    assert c.resolve({"act": "lov/2099-12-31-1", "para": "§7", "path": ""}, frm) == (
+        "ok", {"act": "lov/2099-12-31-1", "para": None, "path": "", "unit": "§7"})
     print(f"selftest ok ({len(rows)} Lean test references)")
 
 
