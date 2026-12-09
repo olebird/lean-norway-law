@@ -8,7 +8,7 @@ text fails: broken references, invalid hjemmel, numbering faults, outdated bodie
 | [PLAN.md](PLAN.md) | how the work is organised |
 | [SCHEMA.md](SCHEMA.md) | the data formats the tools share |
 | [REPORT.md](REPORT.md) | corpus numbers, what Lovdata's markup gives, and the whole corpus in Lean |
-| [results/](results/) | the issues found (`mechanical.csv`) and how many are real ([precision.md](results/precision.md)) |
+| [results/](results/) | the issues found (`mechanical.csv`), the free model's reading of the medium ones (`medium-checked.csv`) and how many are real ([precision.md](results/precision.md)) |
 | [fixtures/](fixtures/) | seven documents with their expected structure |
 | `data/titles.jsonl` | short titles and abbreviations mapped to Lovdata IDs |
 | `NoLaw/Kernel/` | the Lean kernel, forked from [lexifina/lean-romania-law](https://github.com/lexifina/lean-romania-law) (CC0) |

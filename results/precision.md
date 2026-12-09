@@ -48,6 +48,21 @@ two different prompts, and keeps the two verdicts. To test it, it first read the
   issues are about as likely real as not, so they stay listed as split, not dropped.
 - On all 150 issues, the first reading agrees with Claude 128 times; the second, 118.
 
+### All 603 medium issues, 9 December 2026
+
+**AI-checked, by the free model only.** Each issue's two readings and reasons are in
+[medium-checked.csv](medium-checked.csv). The `result` column says confirmed, split or rejected.
+
+| Result | Issues | Missing § | Missing ledd, number or letter |
+|---|---|---|---|
+| confirmed (both readings say real) | 198 | 28 | 170 |
+| split (one reading says real) | 64 | 15 | 49 |
+| rejected (neither says real) | 341 | 143 | 198 |
+
+- Going by the test above, most confirmed issues are real, about half the split ones are, and a few rejected ones are.
+- 7 of the 36 issues sent to Lovdata on 8 December are medium. The model confirmed all 7.
+- The run cost $0 and used 1.9 million tokens in and 1.5 million out.
+
 ## By type, last two checks together (100 issues)
 
 | Issue | Real | Range (95%) |

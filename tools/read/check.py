@@ -6,7 +6,8 @@
 
 The key and model come from .env (tools/read/ui.py sets them). Each answer goes to out/read/check.jsonl as it comes, so
 a stopped run (Stop, SIGTERM, the free daily cap) picks up where it left off. Progress goes to out/read/progress.json,
-which the page shows; confirmed issues to out/read/checked.csv.
+which the page shows. Both readings, with reasons, go to results/medium-checked.csv: confirmed (both say real),
+split (one does) or rejected (neither).
 """
 import collections, concurrent.futures, csv, glob, json, os, re, signal, sys, threading, time, urllib.error, urllib.request
 import xml.etree.ElementTree as ET
@@ -261,7 +262,7 @@ def load_rows(calibrate):
                                           "points_to": r["points_to"], "claim": r["claim"], "expected": r["verdict"]})
         return list(rows.values())
     return [{"id": r["id"], "act": r["act"], "where": r["where"], "quote": r["quote"], "points_to": r["points_to"],
-             "claim": r["issue"]} for r in csv.DictReader(open(os.path.join(ROOT, "results", "mechanical.csv"),
+             "claim": r["issue"], "lovdata": r["lovdata"]} for r in csv.DictReader(open(os.path.join(ROOT, "results", "mechanical.csv"),
                                                                  encoding="utf-8")) if r["confidence"] == "medium"]
 
 
@@ -286,6 +287,10 @@ def score(rows, got):
             "missed_real": sum(1 for e, (a, b) in pairs if e == "real" and not a == b == "real")}
 
 
+def result(a, b):
+    return "" if not (a and b) else "confirmed" if a == b == "real" else "split" if "real" in (a, b) else "rejected"
+
+
 def run(calibrate):
     key, model = read_env(KEY), read_env(MODEL) or DEFAULT_MODEL
     if not key:
@@ -294,12 +299,14 @@ def run(calibrate):
     signal.signal(signal.SIGTERM, lambda *a: STOP.set())
     rows, c, limiter = load_rows(calibrate), Corpus(), Limiter(PER_MINUTE)
     done = collections.defaultdict(dict)   # id -> reading -> verdict, for this model
+    why = {}                               # (id, reading) -> reason
     totals = collections.Counter()
     if os.path.exists(LOG):
         for l in open(LOG, encoding="utf-8"):
             x = json.loads(l)
             if x["model"] == model and x.get("verdict"):
                 done[x["id"]][x["reading"]] = x["verdict"]
+                why[x["id"], x["reading"]] = x.get("reason") or ""
                 totals["tokens_in"] += x.get("tokens_in", 0); totals["tokens_out"] += x.get("tokens_out", 0)
                 totals["cost"] += x.get("cost", 0)
     job = "calibrate" if calibrate else "check"
@@ -351,6 +358,7 @@ def run(calibrate):
                     f.write(json.dumps(rec, ensure_ascii=False) + "\n")
                 if rec["verdict"]:
                     done[r["id"]][k] = rec["verdict"]
+                    why[r["id"], k] = rec["reason"] or ""
                 totals["tokens_in"] += rec["tokens_in"]; totals["tokens_out"] += rec["tokens_out"]
                 totals["cost"] += rec["cost"]
                 if k == "b" and done[r["id"]].get("a") == done[r["id"]].get("b") == "real":
@@ -373,12 +381,14 @@ def run(calibrate):
     refresh()
     if not calibrate:
         g = got()
-        with open(os.path.join(OUT, "checked.csv"), "w", newline="", encoding="utf-8") as f:
+        with open(os.path.join(ROOT, "results", "medium-checked.csv"), "w", newline="", encoding="utf-8") as f:
             w = csv.writer(f)
-            w.writerow(["id", "first", "second", "confirmed"])
+            w.writerow(["id", "result", "issue", "act", "where", "quote", "points_to", "lovdata",
+                        "first", "first_reason", "second", "second_reason"])
             for r in rows:
                 a, b = g.get(r["id"], (None, None))
-                w.writerow([r["id"], a or "", b or "", "yes" if a == b == "real" else ""])
+                w.writerow([r["id"], result(a, b), r["claim"], r["act"], r["where"], r["quote"], r["points_to"],
+                            r["lovdata"], a or "", why.get((r["id"], "a"), ""), b or "", why.get((r["id"], "b"), "")])
     print(json.dumps({k: p.get(k) for k in ("state", "done", "total", "confirmed", "agreement", "current")},
                      ensure_ascii=False))
 
@@ -397,6 +407,8 @@ def selftest():
     s = score([{"id": "1", "expected": "real"}, {"id": "2", "expected": "misread"}, {"id": "3", "expected": "real"}],
               {"1": ("real", "real"), "2": ("real", "misread"), "3": ("real", "not_an_issue")})
     assert s == {"n": 3, "a_agrees": 2, "b_agrees": 2, "kept": 1, "kept_real": 1, "claude_real": 2, "missed_real": 1}, s
+    assert [result("real", "real"), result("misread", "real"), result("misread", "not_an_issue"), result("real", None)] \
+        == ["confirmed", "split", "rejected", ""]
     print("selftest ok")
 
 
