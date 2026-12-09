@@ -39,23 +39,25 @@ Reproduce with `tools/fetch_corpus.sh && python3 tools/measure_corpus.py`.
 - **Old and new acts share short titles.** `forvaltningsloven` names both the 1967 act and the 2025 act, and
   `barnelova` names both the 1981 and the 2025 act. 20 names are shared by two laws, 188 by any two documents.
 
-## The whole corpus in Lean (2026-12-08)
+## The whole corpus in Lean (2026-12-08; references added 2026-12-09)
 
-Reproduce with `python3 tools/gen_lean.py --structure out/structure.jsonl --catalogue out/catalogue.jsonl --faults
-out/faults.jsonl --out out/lean --root Corpus`, then `sh tools/build_corpus.sh`. The generated Lean is not committed.
+Reproduce with `python3 tools/gen_lean.py --structure out/structure.jsonl --catalogue out/catalogue.jsonl --refs
+out/refs.resolved.jsonl --faults out/faults.jsonl --out out/lean --root Corpus`, then `sh tools/build_corpus.sh`. The generated Lean is not committed.
 
 | What | Count |
 |---|---:|
 | Acts | 5,933 |
 | Nodes (paragrafs, ledd, list items) | 349,268 |
-| Lean modules | 420 structure, 133 fault (at most 100 faults each), 3 index |
-| Generated Lean | 29 MB |
-| Issues in `results/mechanical.csv` | 13,230 |
+| Lean modules | 420 structure, 454 reference (at most 400 each), 133 fault (at most 100 each), 3 index |
+| Generated Lean | 65 MB |
+| References that resolve, checked by the kernel (`Ref.ok`) | 181,308 |
+| References that miss, outcome checked by the kernel (`Miss.ok`) | 6,508 |
+| Issues in `results/mechanical.csv` | 13,239 |
 | Issues proved by Lean's kernel | 5,453 |
-| Issues only recorded (basis `mechanical`) | 7,777 |
-| Theorems | 266: `ok` and `proved` in each fault module |
+| Issues only recorded (basis `mechanical`) | 7,786 |
+| Theorems | 1,174: `ok` and `misses_ok` in each reference module, `ok` and `proved` in each fault module |
 | Axioms they use | `propext` only (no `sorry`, no `native_decide`) |
-| Clean build, 4 modules at a time | 4 min 13 s; peak 6.6 GB for all Lean processes together, on an 18 GB Mac |
+| Clean build, 4 modules at a time | 11 min 24 s; peak 6.4 GB for all Lean processes together, on an 18 GB Mac |
 
 The proved issues: 4,348 references to a § or ledd that is not there, 558 to a repealed §, 285 hjemmel to a repealed or
 missing §, 14 to a § not yet in force, and 248 numbering faults (77 skipped, 2 duplicated, 169 ledd numbers off).
@@ -70,4 +72,20 @@ because the structure does not model them.
 - 6 were false issues: a "skipped" number that is there. 4 were a § in another chapter; 2 were list items stored as
   1, 3, 2, 4. They are gone from the issue list.
 
-**Not yet in Lean:** the 194,822 references that resolve (`Ref.ok`).
+**References.** Every reference that resolves is a `Ref` from the citing place to the cited one. `Ref.ok` holds when
+the citing place exists and the cited act, § and ledd exist and are in force. Each reference module proves
+`refs.all Ref.ok = true` by `decide +kernel`, so the kernel itself looks up all 181,308 places. Of the 193,694
+references that resolve, the other 12,386 point to a chapter, which the structure does not model. References that miss
+(a § or ledd not there, repealed, not yet in force) are a `Miss` with the same evidence a fault carries, so 6,508
+outcomes are proved whether or not they became an issue.
+
+The kernel rejected the first reference module. A check that does what `Ref.ok` does then found 1,259 references the
+resolver had called `ok` wrongly. They were three resolver bugs, now fixed (counted by the first check each fails):
+
+- 1,055 were "første ledd" written outside any §, read as a ledd of no §. They are `unresolved` now.
+- 131 cited a "§" that is a section of §§ (`§2-5` holding `§2-5-1` …). The target is now that unit.
+- 73 cited an act that is not in force yet. They are `future` now, which adds 9 low-confidence issues.
+
+Two more modules failed on 7 references to a § that a future amending act adds. They are `future`, but the § is not in
+the structure yet, so they are left out of Lean, like the 66 references to a whole act not yet in force. The 603 medium
+issues and the 36 sent to Lovdata did not change.

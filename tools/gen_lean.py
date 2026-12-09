@@ -13,7 +13,9 @@ to --out out/lean --root Corpus, built by `lake build Corpus` (lakefile.toml):
                                          and adds the acts with no paragrafs
   R/R<k>.lean                            references with outcome `ok`: `Ref.ok`; references with a structural outcome
                                          (missingPara, absent, missingSub, repealed, future): the outcome (`Miss.ok`);
-                                         both by `decide +kernel`, at most 400 of each a module
+                                         both by `decide +kernel`, at most 400 of each a module, grouped by the S
+                                         modules they use. A `future` target the structure does not hold yet (a §
+                                         an amending act adds, a whole act) is left out; F only records such faults
   F/F<k>.lean                            faults: the evidence holds and fits the kind (`Fault.ok`), and the number of
                                          proved faults equals the rows with basis "proved"; at most 100 a module
   Structure.lean, Refs.lean, Faults.lean import the layers
@@ -198,11 +200,16 @@ def main():
         if o == "ok":
             d, db = loc(t.get("act"), t.get("para"), t.get("path"), LIVE)
             oks.append((f"⟨{s}, {d}⟩", sb | db))
+        elif o == "future" and not checkable(t, o):   # a § a future amendment adds, a whole act: not in the structure
+            stats[f"refs with outcome {o} to a § not in the structure (left out)"] += 1
         elif o in CERTIFIED:
             ev, eb = certificate(t, o)
             misses.append((f"⟨{s}, {ev}⟩", sb | eb))
         else:
             stats[f"refs with outcome {o} (no certificate, left out)"] += 1
+    # grouped by the structure modules they use, so a module imports few of them (memory and build time)
+    oks.sort(key=lambda x: sorted(x[1]))
+    misses.sort(key=lambda x: sorted(x[1]))
     stats["refs ok (Ref.ok)"] = len(oks)
     stats["refs with a structural outcome (Miss.ok)"] = len(misses)
 

@@ -26,8 +26,8 @@ python3 tools/resolve.py out                # resolve them and write results/mec
 python3 tools/read/ui.py                    # page for the OpenRouter key and the AI reading's progress
 lake build                                  # Lean 4.35, core only: the kernel and the fixtures
 python3 tools/gen_lean.py --structure out/structure.jsonl --catalogue out/catalogue.jsonl \
-    --faults out/faults.jsonl --out out/lean --root Corpus    # the whole corpus in Lean (not committed)
-sh tools/build_corpus.sh                    # the kernel checks every fault with basis "proved"
+    --refs out/refs.resolved.jsonl --faults out/faults.jsonl --out out/lean --root Corpus   # (not committed)
+sh tools/build_corpus.sh                    # the kernel checks every reference that resolves and every proved fault
 ```
 
 ## Licence and sources

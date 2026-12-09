@@ -178,7 +178,13 @@ class Corpus:
         return None, None
 
     def resolve(self, t, frm):
-        """(outcome, target with the real path) for one target; SCHEMA 6."""
+        """(outcome, target with the real path) for one target; SCHEMA 6. A live place in an act not in force yet
+        is future: the act's status counts too."""
+        o, t = self.place_of(t, frm)
+        st = self.cat.get(t.get("act"), {}).get("status", "inForce")
+        return (st if o == "ok" and st not in LIVE else o), t
+
+    def place_of(self, t, frm):
         a = t.get("act")
         if not a or t.get("name"):
             return "ambiguous", t
@@ -194,8 +200,8 @@ class Corpus:
             if path is None:
                 return "unresolved", t
             t = dict(t, para=p, path=path)
-        if not p:
-            return "ok", t
+        if not p:   # the act itself; "første ledd" outside any § names no place
+            return ("unresolved" if path else "ok"), t
         if "/" in p or not p.startswith("§") and not re.match(r"a\d", p):   # an embedded instrument, a table, an anchor
             return "unresolved", t
         p = p.rstrip(".")
@@ -203,7 +209,7 @@ class Corpus:
         t = dict(t, para=p)
         top = self.places.get((a, p, ""))
         if not top and unit_key(p) in self.units[a]:                  # a § number that names a section of §§
-            return best(self.units[a][unit_key(p)]), t
+            return best(self.units[a][unit_key(p)]), dict(t, unit=p, para=None)
         m = re.fullmatch(r"bokstav-(\w)", path)
         if m and (a, (p + m.group(1)).lower()) in self.pcase:          # "§ 4a" read as § 4 bokstav a
             p = self.pcase[(a, (p + m.group(1)).lower())]
