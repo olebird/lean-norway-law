@@ -6,8 +6,9 @@
   python3 tools/resolve.py --selftest  # tests/lean rows: every outcome the Lean tests state comes out the same
 
 Issues are only taken from text in force, in documents that are not amending acts ("§ 7 oppheves" points at a
-repealed § on purpose). Each issue has a `confidence` (SCHEMA 7): `high` (hjemmel and repealed targets, about 80% real
-in AI checks), `medium` (a cited §, ledd or item missing: about a third real, needs reading) or `low`.
+repealed § on purpose). Each issue has a `confidence` (SCHEMA 7), how likely it is an error that needs fixing: `high`
+(a § numbered twice), `medium` (a cited §, ledd or item missing: about a third real, needs reading) or `low` (among
+them every hjemmel issue and every reference to a repealed provision: true, but Lovdata says they need no fix).
 """
 import collections, csv, hashlib, json, os, re, sys
 
@@ -315,19 +316,25 @@ def implicit(raw, t, frm):
                 and not re.search(r"\b(denne|dette|loven|lova|lovens|forskriften|forskrifta|forskriftens)\b", raw, re.I))
 
 
+# Lovdata (forskrifter, 10 December 2026): both are true, but neither needs fixing
+HJEMMEL_NOTE = "Lovdata: the hjemmel field keeps the hjemmel from when the act was made, so this is not necessarily an error"
+REPEALED_NOTE = "Lovdata: a reference to a repealed provision does not have to be fixed"
+
+
 def issue(source, o, t):
-    """(kind, confidence, note) for one resolved target, or (None, None, None)."""
+    """(kind, confidence, note) for one resolved target, or (None, None, None). `confidence` is how likely the issue
+    is an error that needs fixing (SCHEMA 7)."""
     hj = source == "hjemmel"
     if o == "missingUnit":
         return (("invalidHjemmel" if hj else "danglingRef"), "low",
                 "chapters inside annexes and some part names are not read; check by hand")
     if o in ("missingPara", "missingSub"):
         if hj:
-            return "invalidHjemmel", "high", None
+            return "invalidHjemmel", "low", HJEMMEL_NOTE
         return ("danglingRef", "medium",   # AI checks: a third are real; most misses are a misread citation
                 "the target is missing from the structure, but such citations are often misread: needs reading")
     if o == "repealed":
-        return ("invalidHjemmel" if hj else "refToRepealed"), "high", None
+        return ("invalidHjemmel", "low", HJEMMEL_NOTE) if hj else ("refToRepealed", "low", REPEALED_NOTE)
     if o == "future":
         return ("invalidHjemmel" if hj else "refToFuture"), "low", "the provision exists but is not in force yet"
     if o == "absent":

@@ -20,9 +20,27 @@ issues, but this fresh sample found new kinds of misreads.
 | Refers to a § that does not exist | 2 | 0 | 8 |
 | Refers to a ledd, number or letter that does not exist | 5 | 9 | 5 |
 
+## Lovdata's answer, 10 December 2026
+
+Lovdata read the 36 issues sent on 8 December and confirmed they are real. Two kinds do not need fixing, though:
+
+- **A reference to a repealed provision** does not have to be fixed.
+- **The hjemmel field** keeps the hjemmel from when the act was made, plus any added later. A hjemmel that has since
+  been repealed or renumbered is not necessarily an error.
+
+So `confidence` now says how likely an issue is an error that needs fixing. Hjemmel issues and references to a
+repealed provision are `low`, with Lovdata's reason in the `note` column. They are still mostly true: the figures below
+measure that.
+
+| Level | Issues | What |
+|---|---|---|
+| `high` | 2 | a § numbered twice |
+| `medium`, needs reading | 603 | a cited §, ledd or item is missing: the kind of error that needs fixing |
+| `low` | 12,634 | among them 2,546 hjemmel issues and 582 references to a repealed provision |
+
 ## The split this led to
 
-From code after 0a7025b, the list has three levels instead of two. The figures come from the two checks below.
+From code after 0a7025b until Lovdata's answer, the list had three levels instead of two. The figures come from the two checks below.
 
 | Level | Issues | Real in the checks |
 |---|---|---|

@@ -190,12 +190,16 @@ A node under a repealed or future ledd or paragraf takes that status.
 | `logic` | `contradiction`, `circularDefinition`, `undefinedTerm`, `impossibleCondition`, `numbersDisagree`, `termTwoMeanings` |
 | `outdated` | `deadlinePassed`, `defunctBody`, `oldCountyName` |
 
-- `confidence` (mechanical faults only) is `high`, `medium` or `low`, set from AI checks of how often each kind is
-  real (`results/precision.md`):
-  - `high`: an invalid hjemmel, a reference to a repealed provision, a § numbered twice. About 80% real.
+- `confidence` (mechanical faults only) is `high`, `medium` or `low`: how likely the issue is an error that needs
+  fixing. It is set from AI checks of how often each kind is real (`results/precision.md`) and from Lovdata's answer
+  of 10 December 2026:
+  - `high`: a § numbered twice.
   - `medium` ("needs reading"): a reference to a §, ledd or item the structure lacks (`missingPara`, `missingSub`),
-    not hjemmel. About a third real: most are a misread citation, or a part the structure does not hold.
-  - `low`: targets outside the open data, `future`, `absent` and `missingUnit` targets, every
+    not hjemmel. About a third real: most are a misread citation, or a part the structure does not hold. Lovdata
+    confirms the real ones are errors to fix.
+  - `low`: every hjemmel issue, since the hjemmel field keeps the hjemmel from when the act was made (Lovdata), and
+    every reference to a repealed provision, which Lovdata says does not have to be fixed. Both are mostly true (about
+    80% in AI checks). Also low: targets outside the open data, `future`, `absent` and `missingUnit` targets, every
     `skippedDesignation` (an item may be repealed and left out) and every `numeratorMismatch` (an unnumbered
     paragraph or table note in between is also counted as a ledd). Any issue also goes `low` when it is found:
     - in plain text with no act or § named (the parser assumed this act),
