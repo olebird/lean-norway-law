@@ -497,11 +497,11 @@ class Scan:
         if (para or "").startswith("§"):
             paths = [target["path"]] + (["/".join(alt.end[0])] if alt is not None and alt.end and not end_para else [])
             tgt = self.place_act(tgt, target, span, para, end_para, paths)
-        m = re.fullmatch(r"(§\d+(?:-\d+)*) ?([a-zæø])", para or "")
         xs = d.paras_l if target["act"] == d.act else PARAS.get(target["act"])
         bok = []
-        if m and xs and para.lower() not in xs and m.group(1).lower() in xs:
-            target["para"], bok = m.group(1), [f"bokstav-{m.group(2)}"]  # "§ 3b" where the act has no §3b: § 3 bokstav b
+        m = letter_as_bokstav(target["act"], para, xs)
+        if m:
+            target["para"], bok = m.group(1), [f"bokstav-{m.group(2)}"]
             target["path"] = "/".join(bok + ([target["path"]] if target["path"] else []))
         for k in ("unit", "name"):
             if tgt.get(k):
@@ -1081,6 +1081,18 @@ def fits(act, para, path):
     if item:
         return item <= (sh[ledd - 1] if ledd else max(sh))
     return True
+
+
+def letter_as_bokstav(act, para, paras):
+    """The match for "§ 3b" read as § 3 bokstav b: only where the act has § 3 but no § 3b, and § 3 has a bokstav b.
+
+    A § the act no longer has ("§ 2-1a", renumbered) is then reported as a missing §, not as a missing bokstav."""
+    m = re.fullmatch(r"(§\d+(?:-\d+)*) ?([a-zæø])", para or "")
+    if not m or not paras or para.lower() in paras or m.group(1).lower() not in paras:
+        return None
+    return None if fits(act, m.group(1), f"bokstav-{m.group(2)}") is False else m
+
+
 ART_RE = re.compile(r'class="(?:legalArticle|futureLegalArticle)" data-lovdata-URL="[A-Z]+/([a-z]+/[^/"]+)/[^"]*" data-name="([^"]+)"')
 
 
