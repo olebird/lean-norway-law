@@ -1,6 +1,6 @@
 # Labelled references (lane B's done check)
 
-`candidates.csv` holds 245 reference strings from the corpus (211 drawn, 34 added from I1's checks; see the end). Lane B passes when `tools/refs_no.py` gets at least
+`candidates.csv` holds 247 reference strings from the corpus (211 drawn, 34 added from I1's checks, 2 for a parser fix; see the end). Lane B passes when `tools/refs_no.py` gets at least
 95 % of them exactly right: `python3 tests/refs/check.py`.
 
 `make_candidates.py` drew them with fixed quotas per `bucket` (see the script). **Never rerun it over the labelled
@@ -83,7 +83,7 @@ These conventions take precedence over the rules above where the two differ:
 
 C212–C220 (bucket `I1`) are 9 parser misreads that an AI blind check of the resolver's issue list found;
 C221–C233 are 13 more from a second check, and C234–C245 12 from a third. Their `expected` is I1's reading, written
-out in full where I1 abbreviated (C235: I1 wrote "own §20 ledd-2" for "§ 20 annet ledd nr. 1 til 5"). 242 rows are
+out in full where I1 abbreviated (C235: I1 wrote "own §20 ledd-2" for "§ 20 annet ledd nr. 1 til 5"). 244 rows are
 scored in all.
 
 Known misses, where the words alone don't decide:
@@ -97,3 +97,8 @@ since it also reads each §'s ledd and list items: verdipapirfondloven § 5-1 ha
 Disputed (C230, C231): I1 labelled "§ 10-42-3 a" and "§ 79 bokstav a" as `ledd-1/bokstav-a`. The words name no
 ledd, and the parser gives `bokstav-a` alone (convention 7), so both count as misses. The resolver should accept a
 bokstav that the target holds in its first ledd.
+
+## Rows added for the letter-suffix fix
+
+C246–C247 (bucket `L-plain`): "§ 2-1a" and "§ 14a" where the act has no such § and the § before the letter has no
+list. The parser keeps the § as written, so the resolver reports a missing §, not a missing bokstav under § 2-1 or § 14.
