@@ -138,6 +138,8 @@ by AI reading.
    "§ 3 første ledd", and the hjemmel header.
 4. **Resolve and check.** [tools/resolve.py](tools/resolve.py) looks up each reference in the structure, checks the
    numbering, and writes [results/mechanical.csv](results/mechanical.csv) with a confidence for each issue.
+   [tools/ages.py](tools/ages.py) adds [results/ages.csv](results/ages.csv): since when the § around each issue has
+   stood unchanged, from Lovdata's change notes.
 5. **Lean.** [tools/gen_lean.py](tools/gen_lean.py) writes the structure, references and issues as Lean, and
    [tools/build_corpus.sh](tools/build_corpus.sh) builds them. The kernel in [NoLaw/Kernel/](NoLaw/Kernel/) checks
    each one.

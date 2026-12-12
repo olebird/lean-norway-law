@@ -11,6 +11,7 @@ tools/fetch_corpus.sh || { sleep 60; tools/fetch_corpus.sh; }   # Lovdata someti
 python3 tools/parse_lovdata.py corpus --out out
 python3 tools/refs_no.py corpus -o out/refs.jsonl
 python3 tools/resolve.py out
+python3 tools/ages.py --out out
 python3 - "$before" results/mechanical.csv <<'EOF'
 import collections, csv, sys
 def issues(path):

@@ -39,7 +39,7 @@ jobs:
           { echo "Made by .github/workflows/refresh.yml, which runs tools/refresh.sh."; echo; tail -n 2 refresh.log; } > body.md
           git switch -c "$BRANCH"
           git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
-            commit -q -m "Issue list on Lovdata data fetched $(cat corpus/FETCHED)" -- results/mechanical.csv
+            commit -q -m "Issue list on Lovdata data fetched $(cat corpus/FETCHED)" -- results/mechanical.csv results/ages.csv
           git push -f origin "$BRANCH"
           if gh pr view "$BRANCH" --json state --jq .state | grep -qx OPEN; then
             gh pr edit "$BRANCH" --body-file body.md

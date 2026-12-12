@@ -39,6 +39,30 @@ Reproduce with `tools/fetch_corpus.sh && python3 tools/measure_corpus.py`.
 - **Old and new acts share short titles.** `forvaltningsloven` names both the 1967 act and the 2025 act, and
   `barnelova` names both the 1981 and the 2025 act. 20 names are shared by two laws, 188 by any two documents.
 
+## How old the text around each issue is (2026-12-12)
+
+Reproduce with `python3 tools/ages.py --out out`. For every issue, [results/ages.csv](results/ages.csv) gives a date
+since which the § holding it has not changed: the latest date in the § change notes ("Endret ved lov 24 juni 1994
+nr. 39 (ikr. 1 jan 1995)"), else the act's date in force; for an issue in an act's hjemmel header, the act's last
+change in force. So the words of the reference have been in the law at least that long. It is not how long the
+reference has been broken: the open data has only today's text, and only 278 of 5,826 repeal marks say when or by
+which act. That history builds up from the weekly runs from now on. Lean adds nothing here: these are dates read
+from notes, with nothing to prove.
+
+| Text unchanged since | All 13,066 issues | The 520 medium issues |
+|---|---:|---:|
+| before 2000 | 3,154 (24 %) | 32 (6 %) |
+| 2000–2009 | 2,693 (21 %) | 51 (10 %) |
+| 2010–2019 | 3,319 (25 %) | 162 (31 %) |
+| 2020 on | 3,900 (30 %) | 275 (53 %) |
+| median | 11 January 2013 | 1 July 2020 |
+
+The date comes from a change note for 2,540 issues (339 medium), the act's date in force for 6,964, the act's last
+change for 2,729 in hjemmel headers, and the date in the act's id for 833. Most medium issues sit in text changed since
+2020. That fits a reference being left behind when an amendment renumbers or removes its target, but the data does
+not show it. A note without a commencement
+date gives the amending act's own date, which may be a little before it came into force.
+
 ## The whole corpus in Lean (2026-12-08; references added 2026-12-09; rebuilt and rules added 2026-12-12)
 
 Reproduce with `python3 tools/gen_lean.py --structure out/structure.jsonl --catalogue out/catalogue.jsonl --refs
