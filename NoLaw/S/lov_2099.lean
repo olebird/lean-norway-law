@@ -6,7 +6,7 @@ namespace NoLaw.S.lov_2099
 open NoLaw
 
 /-- Every act of kind `lov` dated 2099 in the structure. -/
-noncomputable def cat : List Act := [«lov/2099-12-31-1».act]
+noncomputable def cat : List Act := [«lov/2099-12-31-1».act, «lov/2099-12-31-2».act]
 
 -- `cat` lists exactly the acts declared under this namespace, and each act exactly its paragrafs, each once.
 #index_complete NoLaw.S.lov_2099.cat : NoLaw.Act under NoLaw.S.lov_2099

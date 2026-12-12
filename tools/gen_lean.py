@@ -2,16 +2,20 @@
 """Write the generated Lean modules of lean-norway-law from the lanes' JSON Lines (SCHEMA.md).
 
     python3 tools/gen_lean.py --structure a.structure.jsonl [b.structure.jsonl ...] [--catalogue catalogue.jsonl]
-        [--refs refs.jsonl] [--faults faults.jsonl] [--out .]
+        [--refs refs.jsonl] [--faults faults.jsonl] [--out .] [--root NoLaw]
 
-Writes under <out>/NoLaw/ (the old S, R and F folders are removed first):
+Writes under <out>/<root>/, root NoLaw by default (the old S, R and F folders are removed first). The full corpus goes
+to --out out/lean --root Corpus, built by `lake build Corpus` (lakefile.toml):
   S/<bucket>/P<k>.lean, S/<bucket>.lean  every act of one kind and year (lov_2005, forskrift_2014) with its paragrafs
                                          and their nodes, each with its status and label; `cat` and every act's list
                                          of paragrafs are checked against the declarations by #index_complete. The
                                          catalogue gives each act its status and `drops_repealed` (SCHEMA.md 4)
+                                         and adds the acts with no paragrafs
   R/R<k>.lean                            references with outcome `ok`: `Ref.ok`; references with a structural outcome
                                          (missingPara, absent, missingSub, repealed, future): the outcome (`Miss.ok`);
-                                         both by `decide +kernel`, at most 400 of each a module
+                                         both by `decide +kernel`, at most 400 of each a module, grouped by the S
+                                         modules they use. A `future` target the structure does not hold yet (a §
+                                         an amending act adds, a whole act) is left out; F only records such faults
   F/F<k>.lean                            faults: the evidence holds and fits the kind (`Fault.ok`), and the number of
                                          proved faults equals the rows with basis "proved"; at most 100 a module
   Structure.lean, Refs.lean, Faults.lean import the layers
@@ -82,7 +86,9 @@ def main():
     ap.add_argument("--refs")
     ap.add_argument("--faults")
     ap.add_argument("--out", default=".")
+    ap.add_argument("--root", default="NoLaw", help="module root of the generated layers (the kernel stays NoLaw)")
     a = ap.parse_args()
+    R = a.root
     stats, bad = collections.Counter(), []
 
     # ---------------- structure: paragrafs in document order, each node under the paragraf row before it
@@ -115,12 +121,13 @@ def main():
         p["eff"][r["path"]] = st
         p["subs"].append((r["path"], st, r["label"]))
     for r in rows([a.catalogue] if a.catalogue else []):
-        if r["id"] in acts:
-            if r["status"] not in STATUS:
-                bad.append(f"unknown act status {r['status']!r}: {r['id']}")
-                continue
-            acts[r["id"]]["status"] = r["status"]
-            acts[r["id"]]["drops"] = r.get("drops_repealed") is True
+        if r["status"] not in STATUS:
+            bad.append(f"unknown act status {r['status']!r}: {r['id']}")
+            continue
+        # an act with no paragraf rows (a delegation, a forskrift of one article) still exists: faults sit in its header
+        act = acts.setdefault(r["id"], {"status": "inForce", "drops": False, "paras": []})
+        act["status"] = r["status"]
+        act["drops"] = r.get("drops_repealed") is True
     refs = list(rows([a.refs] if a.refs else []))
     faults = list(rows([a.faults] if a.faults else []))
 
@@ -154,7 +161,13 @@ def main():
             cs = copies.get((act, para, path)) or [(c[0], None, c[2]) for c in copies.get((act, para, ""), [])[:1]]
             if cs:
                 pi, idx, _ = next((c for c in cs if c[2] in want), cs[0])
-        return f"⟨NoLaw.S.{b}.cat, {ci}, {lit(act)}, {opt(pi)}, {lit(para)}, {lit(path)}, {opt(idx)}⟩", {b}
+        return f"⟨{R}.S.{b}.cat, {ci}, {lit(act)}, {opt(pi)}, {lit(para)}, {lit(path)}, {opt(idx)}⟩", {b}
+
+    def checkable(t, outcome):
+        """A status claim needs the target § in the structure; chapters are not modelled. Decided here from the data,
+        not from the basis column, so that the count theorem cross-checks the resolver's basis."""
+        return outcome not in ("repealed", "future") or (
+            not t.get("unit") and bool(copies.get((t.get("act") or "", t.get("para") or "", ""))))
 
     def certificate(t, outcome):
         """The evidence for a structural outcome of a reference to target t."""
@@ -164,10 +177,12 @@ def main():
             if act not in where:
                 return f".{form} [] 0 {lit(act)} {lit(para)}", set()
             b, ci = where[act]
-            return f".{form} NoLaw.S.{b}.cat {ci} {lit(act)} {lit(para)}", {b}
+            return f".{form} {R}.S.{b}.cat {ci} {lit(act)} {lit(para)}", {b}
         if outcome == "missingSub":
             l, bs = loc(act, para, "")
             return f".noSub {l} {lit(path)}", bs
+        if path and not copies.get((act, para, path)):   # a ledd of a § repealed with its ledd: the § carries it
+            path = ""
         l, bs = loc(act, para, path, (outcome,))
         return f".status {l} .{outcome}", bs
 
@@ -185,11 +200,16 @@ def main():
         if o == "ok":
             d, db = loc(t.get("act"), t.get("para"), t.get("path"), LIVE)
             oks.append((f"⟨{s}, {d}⟩", sb | db))
+        elif o == "future" and not checkable(t, o):   # a § a future amendment adds, a whole act: not in the structure
+            stats[f"refs with outcome {o} to a § not in the structure (left out)"] += 1
         elif o in CERTIFIED:
             ev, eb = certificate(t, o)
             misses.append((f"⟨{s}, {ev}⟩", sb | eb))
         else:
             stats[f"refs with outcome {o} (no certificate, left out)"] += 1
+    # grouped by the structure modules they use, so a module imports few of them (memory and build time)
+    oks.sort(key=lambda x: sorted(x[1]))
+    misses.sort(key=lambda x: sorted(x[1]))
     stats["refs ok (Ref.ok)"] = len(oks)
     stats["refs with a structural outcome (Miss.ok)"] = len(misses)
 
@@ -212,7 +232,7 @@ def main():
                 bad.append(f"fault {r.get('id')}: numeratorMismatch must sit on a ledd-N path, not {path!r}")
                 continue
             e, eb = f".numerator {site} {m.group(1)}", set()
-        elif ev.get("outcome") in CERTIFIED:
+        elif ev.get("outcome") in CERTIFIED and checkable(ev.get("target") or {}, ev["outcome"]):
             e, eb = certificate(ev.get("target") or {}, ev["outcome"])
         elif ev.get("marker"):
             e, eb = f".mentions {chars(quote)} {chars(ev['marker'])}", set()
@@ -226,7 +246,7 @@ def main():
         print("\n".join(bad[:50]), file=sys.stderr)
         sys.exit(f"{len(bad)} malformed rows; nothing written")
 
-    NL = Path(a.out) / "NoLaw"
+    NL = Path(a.out) / R
     for layer in ("S", "R", "F"):
         shutil.rmtree(NL / layer, ignore_errors=True)
 
@@ -242,7 +262,7 @@ def main():
             size += n + 1
         parts.append(cur)
         for pk, part in enumerate(parts):
-            lines = [HEAD, "import NoLaw.Kernel.Basic", "", f"namespace NoLaw.S.{b}", "open NoLaw", ""]
+            lines = [HEAD, "import NoLaw.Kernel.Basic", "", f"namespace {R}.S.{b}", "open NoLaw", ""]
             for k in part:
                 ps = []
                 for pi, p in enumerate(acts[k]["paras"]):
@@ -256,23 +276,23 @@ def main():
                           f"{'true' if act['drops'] else 'false'}, [{', '.join(ps)}]⟩", ""]
                 stats["acts"] += 1
                 stats["acts that drop repealed paragrafs"] += act["drops"]
-            write(NL / "S" / b / f"P{pk}.lean", lines + [f"end NoLaw.S.{b}"])
+            write(NL / "S" / b / f"P{pk}.lean", lines + [f"end {R}.S.{b}"])
         kind, _, yr = b.partition("_")
-        write(NL / "S" / f"{b}.lean", [HEAD] + [f"import NoLaw.S.{b}.P{pk}" for pk in range(len(parts))] + [
-            "import NoLaw.Kernel.Index", "", f"namespace NoLaw.S.{b}", "open NoLaw", "",
+        write(NL / "S" / f"{b}.lean", [HEAD] + [f"import {R}.S.{b}.P{pk}" for pk in range(len(parts))] + [
+            "import NoLaw.Kernel.Index", "", f"namespace {R}.S.{b}", "open NoLaw", "",
             f"/-- Every act of kind `{kind}` dated {yr} in the structure. -/",
             "noncomputable def cat : List Act := [" + ", ".join(f"«{k}».act" for k in ks) + "]", "",
             "-- `cat` lists exactly the acts declared under this namespace, and each act exactly its paragrafs, each once.",
-            f"#index_complete NoLaw.S.{b}.cat : NoLaw.Act under NoLaw.S.{b}", "", f"end NoLaw.S.{b}"])
-    write(NL / "Structure.lean", [HEAD] + [f"import NoLaw.S.{b}" for b in sorted(buckets)])
+            f"#index_complete {R}.S.{b}.cat : NoLaw.Act under {R}.S.{b}", "", f"end {R}.S.{b}"])
+    write(NL / "Structure.lean", [HEAD] + [f"import {R}.S.{b}" for b in sorted(buckets)])
 
     # ---------------- R layer
     mods = []
     for k in range(0, max(len(oks), len(misses)), CHUNK):
         ro, rm = oks[k:k + CHUNK], misses[k:k + CHUNK]
-        m = f"NoLaw.R.R{k // CHUNK}"
+        m = f"{R}.R.R{k // CHUNK}"
         imps = sorted(set().union(*(x[1] for x in ro + rm)))
-        write(NL / "R" / f"R{k // CHUNK}.lean", [HEAD, "import NoLaw.Kernel.Fault"] + [f"import NoLaw.S.{b}" for b in imps] + [
+        write(NL / "R" / f"R{k // CHUNK}.lean", [HEAD, "import NoLaw.Kernel.Fault"] + [f"import {R}.S.{b}" for b in imps] + [
             "", f"namespace {m}", "open NoLaw", "",
             "noncomputable def refs : List Ref := [" + ",\n  ".join(x[0] for x in ro) + "]", "",
             "noncomputable def misses : List Miss := [" + ",\n  ".join(x[0] for x in rm) + "]", "",
@@ -287,9 +307,9 @@ def main():
     mods = []
     for k in range(0, len(fitems), FCHUNK):
         ch = fitems[k:k + FCHUNK]
-        m = f"NoLaw.F.F{k // FCHUNK}"
+        m = f"{R}.F.F{k // FCHUNK}"
         imps = sorted(set().union(*(x[1] for x in ch)))
-        write(NL / "F" / f"F{k // FCHUNK}.lean", [HEAD, "import NoLaw.Kernel.Fault"] + [f"import NoLaw.S.{b}" for b in imps] + [
+        write(NL / "F" / f"F{k // FCHUNK}.lean", [HEAD, "import NoLaw.Kernel.Fault"] + [f"import {R}.S.{b}" for b in imps] + [
             "", f"namespace {m}", "open NoLaw", "",
             "noncomputable def faults : List Fault := [\n  " + ",\n  ".join(x[0] for x in ch) + "]", "",
             "/-- Every fault sits at a place that exists, and its evidence holds and is evidence of its kind (for the",

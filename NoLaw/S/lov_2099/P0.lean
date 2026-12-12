@@ -12,4 +12,7 @@ noncomputable def «lov/2099-12-31-1».p4 : Para := ⟨"§4", .inForce, [⟨"led
 noncomputable def «lov/2099-12-31-1».p5 : Para := ⟨"§6", .inForce, [⟨"ledd-1", .inForce, "1"⟩]⟩
 noncomputable def «lov/2099-12-31-1».act : Act := ⟨"lov/2099-12-31-1", .inForce, false, [«lov/2099-12-31-1».p0, «lov/2099-12-31-1».p1, «lov/2099-12-31-1».p2, «lov/2099-12-31-1».p3, «lov/2099-12-31-1».p4, «lov/2099-12-31-1».p5]⟩
 
+noncomputable def «lov/2099-12-31-2».p0 : Para := ⟨"§1", .inForce, [⟨"ledd-1", .inForce, "1"⟩]⟩
+noncomputable def «lov/2099-12-31-2».act : Act := ⟨"lov/2099-12-31-2", .future, false, [«lov/2099-12-31-2».p0]⟩
+
 end NoLaw.S.lov_2099

@@ -146,9 +146,32 @@ paragraf is `missingPara`.
 | `missingUnit` | the document exists, the unit (chapter, part) does not |
 | `absent` | as `missingPara`, but the act is known to drop repealed paragrafs (see 3) |
 | `repealed` | the target exists with status `repealed` |
-| `future` | the target exists with status `future` |
+| `future` | the target exists with status `future`, or is a live place in an act whose status is `future` |
 | `notInCorpus` | the target is a document that is not in the open data, e.g. an act repealed before 2001 or an EU act |
 | `ambiguous` | the name fits more than one document (see `data/titles.jsonl` `ambiguous`), or `act` is `null` |
+| `unresolved` | the words don't give a place: "forrige ledd" in a first ledd, a target that is not a § (an embedded instrument such as `eøsl` or `gdpr/a4`, a table anchor), or a § that is in the act's XML only inside a `vedlegg` (section 9: not read), a ledd with no § ("første ledd" outside any §) |
+
+`tools/resolve.py` is the resolver. An act id that is not in the catalogue is always `notInCorpus`: the open data
+can't tell a mistyped id from an act outside it, so v1 never writes `missingAct`. Before it calls a place missing, it
+tries the ways a citation leaves a level out:
+- `from.xml_id` with no structure row (a `<p>` inside a list item) steps up to the nearest id that has one.
+- "§ 3 bokstav b" may sit in a ledd (`ledd-1/bokstav-b`).
+- "første ledd" of a paragraf with no ledd rows is the paragraf itself.
+- "nr. 5" may be `punkt-5`, because an `<ol>` with no `type` is a punkt list.
+- "§ 5 nr. 2" is the ledd whose words start "2." or "(2)" (else `ledd-2`) when the paragraf has no nr or punkt list
+  of its own: it numbers its ledd.
+- A ledd or avsnitt below the first level is dropped when nothing matches: paragraphs inside a list item are not
+  modelled ("bokstav c annet ledd" is the item, "nr. 1 andre ledd bokstav d" is `nr-1/bokstav-d`), and a list split by
+  a paragraph sits under `avsnitt-N` (`ledd-8/bokstav-b` is `ledd-8/avsnitt-2/bokstav-b`).
+- Paragraf ids match whatever their case (`§68a` is `§68A`).
+- Unit labels match whatever their case, and a roman unit number equals the arabic one (`kapvi` = `kapVI` = `kap6`).
+- A § id that names a section of §§ (`§2-1` holding `§2-1-1` …) matches that unit: the target becomes
+  `{"unit": "§2-1", "para": null}`.
+- "§ 4a" read as § 4 bokstav a is `§4a` when that paragraf exists; "§ 3 d" read as `§3d` is § 3 bokstav d when
+  `§3d` does not exist and § 3 has that letter.
+- A § missing from the structure is looked up in the act's XML: if it is there, it is in a `vedlegg`, so `unresolved`.
+
+A node under a repealed or future ledd or paragraf takes that status.
 
 ## 7. `faults.jsonl` (written by integration, lane D and lane E)
 
@@ -167,7 +190,32 @@ paragraf is `missingPara`.
 | `logic` | `contradiction`, `circularDefinition`, `undefinedTerm`, `impossibleCondition`, `numbersDisagree`, `termTwoMeanings` |
 | `outdated` | `deadlinePassed`, `defunctBody`, `oldCountyName` |
 
+- `confidence` (mechanical faults only) is `high`, `medium` or `low`: how likely the issue is an error that needs
+  fixing. It is set from AI checks of how often each kind is real (`results/precision.md`) and from Lovdata's answer
+  of 10 December 2026:
+  - `high`: a § numbered twice.
+  - `medium` ("needs reading"): a reference to a §, ledd or item the structure lacks (`missingPara`, `missingSub`),
+    not hjemmel. About a third real: most are a misread citation, or a part the structure does not hold. Lovdata
+    confirms the real ones are errors to fix.
+  - `low`: every hjemmel issue, since the hjemmel field keeps the hjemmel from when the act was made (Lovdata), and
+    every reference to a repealed provision, which Lovdata says does not have to be fixed. Both are mostly true (about
+    80% in AI checks). Also low: targets outside the open data, `future`, `absent` and `missingUnit` targets, every
+    `skippedDesignation` (an item may be repealed and left out) and every `numeratorMismatch` (an unnumbered
+    paragraph or table note in between is also counted as a ledd). Any issue also goes `low` when it is found:
+    - in plain text with no act or § named (the parser assumed this act),
+    - as a § missing from another act that the citing act has itself (the words may mean its own),
+    - in text outside any §,
+    - in an act whose title says overgang or ikrafttredelse,
+    - in text about repeal, transition or commencement: a § whose title says ikrafttredelse, overgang, oppheving or
+      endring, or a node whose words say dagjeldende, oppheves, lød or tidligere. Old §§ are named there on purpose.
+- `id` in `results/mechanical.csv` is `M` and a short hash of the place, kind, target and quote, so the same issue
+  keeps its id from run to run.
+- Faults are only taken from text in force, in documents that are not amending acts ("§ 7 oppheves" points at a
+  repealed § on purpose). The same issue at the same place is listed once.
 - `basis` says how the fault is known: `proved` (Lean's kernel checks it), `mechanical` (a fixed check, not proved) or `reading` (an LLM read it and a second reading confirmed it).
+  `proved` is every numbering fault, every `missingPara`, `missingSub` and `absent` target, and a `repealed` or
+  `future` target that is a § in the structure. A target that is a chapter or vedlegg, or a § the structure lacks,
+  is `mechanical`: the structure does not model chapters.
 - `quote` is the exact words the fault rests on.
 - `evidence` by family:
   - `reference`: `target` (the same shape as in `refs.jsonl`) and its `outcome`.

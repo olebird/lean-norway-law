@@ -12,24 +12,25 @@ import NoLaw.S.lov_2099
 namespace NoLaw.R.R0
 open NoLaw
 
-noncomputable def refs : List Ref := [⟨⟨NoLaw.S.lov_1988.cat, 0, "lov/1988-05-06-22", some 5, "§4", "ledd-2/avsnitt-2", some 4⟩, ⟨NoLaw.S.lov_1988.cat, 0, "lov/1988-05-06-22", some 2, "§3", "ledd-3", some 2⟩⟩,
-  ⟨⟨NoLaw.S.lov_1988.cat, 0, "lov/1988-05-06-22", some 5, "§4", "ledd-2/avsnitt-1", some 3⟩, ⟨NoLaw.S.lov_1988.cat, 0, "lov/1988-05-06-22", some 2, "§3", "ledd-1", some 0⟩⟩,
-  ⟨⟨NoLaw.S.lov_1988.cat, 0, "lov/1988-05-06-22", some 5, "§4", "ledd-2/avsnitt-1", some 3⟩, ⟨NoLaw.S.lov_1988.cat, 0, "lov/1988-05-06-22", some 2, "§3", "ledd-5", some 4⟩⟩,
-  ⟨⟨NoLaw.S.lov_2025.cat, 0, "lov/2025-05-27-18", some 1, "§2", "ledd-1", some 0⟩, ⟨NoLaw.S.lov_2025.cat, 0, "lov/2025-05-27-18", some 0, "§1", "", none⟩⟩,
-  ⟨⟨NoLaw.S.forskrift_2014.cat, 0, "forskrift/2014-07-01-1019", some 9, "§9", "ledd-3", some 2⟩, ⟨NoLaw.S.forskrift_2014.cat, 0, "forskrift/2014-07-01-1019", some 8, "§8", "ledd-6", some 5⟩⟩,
+noncomputable def refs : List Ref := [⟨⟨NoLaw.S.forskrift_2014.cat, 0, "forskrift/2014-07-01-1019", some 9, "§9", "ledd-3", some 2⟩, ⟨NoLaw.S.forskrift_2014.cat, 0, "forskrift/2014-07-01-1019", some 8, "§8", "ledd-6", some 5⟩⟩,
   ⟨⟨NoLaw.S.forskrift_2014.cat, 0, "forskrift/2014-07-01-1019", some 8, "§8", "ledd-1", some 0⟩, ⟨NoLaw.S.forskrift_2014.cat, 0, "forskrift/2014-07-01-1019", some 11, "§10", "", none⟩⟩,
   ⟨⟨NoLaw.S.forskrift_2014.cat, 0, "forskrift/2014-07-01-1019", some 17, "§15", "ledd-2", some 1⟩, ⟨NoLaw.S.forskrift_2014.cat, 0, "forskrift/2014-07-01-1019", some 0, "§1", "", none⟩⟩,
-  ⟨⟨NoLaw.S.lov_1988.cat, 0, "lov/1988-05-06-22", some 7, "§6", "ledd-1", some 0⟩, ⟨NoLaw.S.lov_1988.cat, 0, "lov/1988-05-06-22", some 6, "§5", "ledd-3", some 2⟩⟩,
+  ⟨⟨NoLaw.S.forskrift_2022.cat, 0, "forskrift/2022-09-22-1630", some 0, "§1-1", "ledd-1", some 0⟩, ⟨NoLaw.S.lov_2099.cat, 0, "lov/2099-12-31-1", some 2, "§2", "ledd-1", some 0⟩⟩,
   ⟨⟨NoLaw.S.forskrift_2025.cat, 0, "forskrift/2025-06-24-1308", none, "", "", none⟩, ⟨NoLaw.S.lov_2025.cat, 0, "lov/2025-05-27-18", none, "", "", none⟩⟩,
-  ⟨⟨NoLaw.S.forskrift_2022.cat, 0, "forskrift/2022-09-22-1630", some 0, "§1-1", "ledd-1", some 0⟩, ⟨NoLaw.S.lov_2099.cat, 0, "lov/2099-12-31-1", some 2, "§2", "ledd-1", some 0⟩⟩]
+  ⟨⟨NoLaw.S.lov_1988.cat, 0, "lov/1988-05-06-22", some 5, "§4", "ledd-2/avsnitt-2", some 4⟩, ⟨NoLaw.S.lov_1988.cat, 0, "lov/1988-05-06-22", some 2, "§3", "ledd-3", some 2⟩⟩,
+  ⟨⟨NoLaw.S.lov_1988.cat, 0, "lov/1988-05-06-22", some 5, "§4", "ledd-2/avsnitt-1", some 3⟩, ⟨NoLaw.S.lov_1988.cat, 0, "lov/1988-05-06-22", some 2, "§3", "ledd-1", some 0⟩⟩,
+  ⟨⟨NoLaw.S.lov_1988.cat, 0, "lov/1988-05-06-22", some 5, "§4", "ledd-2/avsnitt-1", some 3⟩, ⟨NoLaw.S.lov_1988.cat, 0, "lov/1988-05-06-22", some 2, "§3", "ledd-5", some 4⟩⟩,
+  ⟨⟨NoLaw.S.lov_1988.cat, 0, "lov/1988-05-06-22", some 7, "§6", "ledd-1", some 0⟩, ⟨NoLaw.S.lov_1988.cat, 0, "lov/1988-05-06-22", some 6, "§5", "ledd-3", some 2⟩⟩,
+  ⟨⟨NoLaw.S.lov_2025.cat, 0, "lov/2025-05-27-18", some 1, "§2", "ledd-1", some 0⟩, ⟨NoLaw.S.lov_2025.cat, 0, "lov/2025-05-27-18", some 0, "§1", "", none⟩⟩]
 
-noncomputable def misses : List Miss := [⟨⟨NoLaw.S.lov_1988.cat, 0, "lov/1988-05-06-22", some 5, "§4", "ledd-1/avsnitt-1", some 1⟩, .noPara NoLaw.S.lov_1988.cat 0 "lov/1988-05-06-22" "§9"⟩,
-  ⟨⟨NoLaw.S.forskrift_2014.cat, 0, "forskrift/2014-07-01-1019", some 6, "§6", "ledd-1", some 0⟩, .status ⟨NoLaw.S.forskrift_2014.cat, 0, "forskrift/2014-07-01-1019", some 5, "§5a", "", none⟩ .repealed⟩,
-  ⟨⟨NoLaw.S.lov_1950.cat, 0, "lov/1950-07-14-10", some 3, "§10", "ledd-1", some 0⟩, .absent NoLaw.S.lov_1950.cat 0 "lov/1950-07-14-10" "§2"⟩,
+noncomputable def misses : List Miss := [⟨⟨NoLaw.S.forskrift_2014.cat, 0, "forskrift/2014-07-01-1019", some 6, "§6", "ledd-1", some 0⟩, .status ⟨NoLaw.S.forskrift_2014.cat, 0, "forskrift/2014-07-01-1019", some 5, "§5a", "", none⟩ .repealed⟩,
   ⟨⟨NoLaw.S.forskrift_2014.cat, 0, "forskrift/2014-07-01-1019", some 9, "§9", "ledd-3", some 2⟩, .noSub ⟨NoLaw.S.forskrift_2014.cat, 0, "forskrift/2014-07-01-1019", some 8, "§8", "", none⟩ "ledd-9"⟩,
-  ⟨⟨NoLaw.S.lov_2025.cat, 0, "lov/2025-05-27-18", some 4, "§5", "ledd-1", some 0⟩, .status ⟨NoLaw.S.lov_2010.cat, 0, "lov/2010-12-17-84", some 0, "§12-17", "", none⟩ .future⟩,
+  ⟨⟨NoLaw.S.forskrift_2022.cat, 0, "forskrift/2022-09-22-1630", some 0, "§1-1", "ledd-1", some 0⟩, .status ⟨NoLaw.S.lov_2099.cat, 0, "lov/2099-12-31-1", some 4, "§4", "ledd-2/bokstav-a", some 3⟩ .repealed⟩,
   ⟨⟨NoLaw.S.forskrift_2025.cat, 0, "forskrift/2025-06-24-1308", none, "", "", none⟩, .status ⟨NoLaw.S.lov_1988.cat, 0, "lov/1988-05-06-22", some 4, "§3b", "", none⟩ .repealed⟩,
-  ⟨⟨NoLaw.S.forskrift_2022.cat, 0, "forskrift/2022-09-22-1630", some 0, "§1-1", "ledd-1", some 0⟩, .status ⟨NoLaw.S.lov_2099.cat, 0, "lov/2099-12-31-1", some 4, "§4", "ledd-2/bokstav-a", some 3⟩ .repealed⟩]
+  ⟨⟨NoLaw.S.lov_1950.cat, 0, "lov/1950-07-14-10", some 3, "§10", "ledd-1", some 0⟩, .absent NoLaw.S.lov_1950.cat 0 "lov/1950-07-14-10" "§2"⟩,
+  ⟨⟨NoLaw.S.lov_1988.cat, 0, "lov/1988-05-06-22", some 5, "§4", "ledd-1/avsnitt-1", some 1⟩, .noPara NoLaw.S.lov_1988.cat 0 "lov/1988-05-06-22" "§9"⟩,
+  ⟨⟨NoLaw.S.lov_2025.cat, 0, "lov/2025-05-27-18", some 4, "§5", "ledd-1", some 0⟩, .status ⟨NoLaw.S.lov_2010.cat, 0, "lov/2010-12-17-84", some 0, "§12-17", "", none⟩ .future⟩,
+  ⟨⟨NoLaw.S.lov_2099.cat, 0, "lov/2099-12-31-1", some 5, "§6", "ledd-1", some 0⟩, .status ⟨NoLaw.S.lov_2099.cat, 1, "lov/2099-12-31-2", some 0, "§1", "", none⟩ .future⟩]
 
 /-- Every reference here starts at a place that exists and lands on one that is live. -/
 theorem ok : refs.all Ref.ok = true := by decide +kernel

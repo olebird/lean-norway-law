@@ -17,8 +17,9 @@
 
 The rows here: `structure.jsonl` is a made-up act (lov/2099-12-31-1) with numbering faults, nodes below an elided and a
 repealed ledd, a paragraf not yet in force, § 5 skipped, and two § 2 (the first repealed, only the second with a
-ledd 2), so that a place is shared by two rows as in 73 acts of the corpus. `catalogue.jsonl` is lane A's row for
-valutalova, which drops its repealed paragrafs. In `refs.jsonl` the field `test` says which rows are real references
+ledd 2), so that a place is shared by two rows as in 73 acts of the corpus, and a section of §§ labelled "§7" (a
+kapittel row); and a second made-up act, lov/2099-12-31-2, with a § in force. `catalogue.jsonl` is lane A's row for
+valutalova, which drops its repealed paragrafs, and a made-up row saying lov/2099-12-31-2 is not in force yet. In `refs.jsonl` the field `test` says which rows are real references
 read from the fixtures and which are made up. `faults.jsonl` is made up.
 """
 import copy, json, re, subprocess, sys, tempfile
@@ -150,7 +151,9 @@ def main():
         ("miss-sub-shared", "a `missingSub` outcome claimed on § 2 ledd 2: the first § 2 lacks it, the second has it",
          lambda s, r, f: r[ref("missingSub")]["target"].update(T(A, "§2", "ledd-2"))),
         ("miss-absent-uncatalogued", "an `absent` outcome where the catalogue does not say the act drops paragrafs",
-         lambda s, r, f: None),   # the catalogue is emptied below
+         lambda s, r, f: None),   # valutalova's catalogue row is dropped below
+        ("miss-future-in-force", "a `future` outcome claimed on a § in force of an act the catalogue does not mark future",
+         lambda s, r, f: None),   # the act's catalogue row is dropped below
         ("fault-para-exists", "a `missingPara` fault claimed on § 3, which exists",
          lambda s, r, f: f[fault("T0001")]["evidence"]["target"].update(para="§3")),
         ("fault-kind", "a repealed target claimed as `refToFuture`",
@@ -176,7 +179,9 @@ def main():
             s, c, r, f = copy.deepcopy(S0), copy.deepcopy(C0), copy.deepcopy(R0), copy.deepcopy(F0)
             change(s, r, f)
             if name == "miss-absent-uncatalogued":
-                c = []
+                c = [x for x in c if not x["drops_repealed"]]
+            if name == "miss-future-in-force":
+                c = [x for x in c if x["status"] != "future"]
             ok, _, err = lean(generate(s, c, r, f, tmp), tmp)
             report(name, not ok and "error" in err, what, err)
         # the indexes: drop DORA's last paragraf (§ 6) from its list and claim § 6 is missing

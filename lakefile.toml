@@ -3,3 +3,12 @@ defaultTargets = ["NoLaw"]
 
 [[lean_lib]]
 name = "NoLaw"
+
+# The full corpus, generated (not committed): python3 tools/gen_lean.py --structure out/structure.jsonl
+#   --catalogue out/catalogue.jsonl --refs out/refs.resolved.jsonl --faults out/faults.jsonl --out out/lean --root Corpus
+# then: sh tools/build_corpus.sh (lake build Corpus alone runs one module per core and can run out of memory)
+[[lean_lib]]
+name = "Corpus"
+srcDir = "out/lean"
+roots = ["Corpus.Structure", "Corpus.Faults"]
+globs = ["Corpus.+"]
