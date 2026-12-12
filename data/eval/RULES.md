@@ -9,7 +9,7 @@ settled the differences. Claude judges rated the model's fields. No human labell
   with `READ_STAGES=regler`, `READ_OUT=out/read-sample` and a `READ_SCOPE` file listing the 100 § keys.
 - **Items.** The 100 § of `items.jsonl`, one § from each of 100 acts, so one run covers a broad spread of acts.
 - **Cost.** 2 requests (80 § and 20 §), 96 seconds, 80k tokens in and 42k out. Nothing was skipped and no answer
-  was cut off.
+  was cut off. The v2 prompt test below took 2 more requests and 145 seconds: 4 requests in all.
 - **Gold.** Two labellers (`rules_a.jsonl` with 491 norms, `rules_b.jsonl` with 498) followed `RULES_GUIDE.md`. Its
   kinds come from the prompt; its splitting conventions settle what the prompt leaves open. The adjudicator wrote
   `rules_gold.jsonl` with 498 norms.
@@ -35,6 +35,11 @@ settled the differences. Claude judges rated the model's fields. No human labell
 Content recall counts a gold norm as found when a broader model rule states it along with other content. That
 happened 113 times. 51 gold norms were truly missed: 34 plikt, 8 definisjon, and 9 of other kinds. Of the model's
 rules, 2 are not norms (a bare reference, a pointer to an annex) and 1 is a real norm the gold lacks.
+
+The 11 pairs the judges rejected count as wrong on both sides, which is why the figures don't add up: 436 found plus
+51 missed is 487 of 498, and 324 right is 13 short of 337 with only 2 non-norms. The judges' notes say most of these
+11 are correct rules matched to the wrong gold norm (E001, E052, E077, E084, E093). So 96 % and 88 % are lower
+bounds.
 
 By kind, with the right kind required (mechanical):
 
@@ -105,6 +110,11 @@ judges).
 | Lines where gold has 2+ norms and the model wrote 1 | 87 | 67 |
 | Exact quotes | 336 of 337 | 373 of 374 |
 | Output tokens (2 requests) | 42k | 42k |
+
+v2's 9 rules without a gold partner include no duplicates:
+- 4 split a list of conditions into one norm per item (E048, E100), against the list convention;
+- 1 is the annex pointer v1 also wrote;
+- 4 look like real norms.
 
 v2 costs no more output. The 80 § batch came to 29k output tokens, well under the 64k cap, so the batch size can stay
 at 80k characters.
