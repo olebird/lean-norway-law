@@ -1,0 +1,10 @@
+{"act": "lov/1988-05-06-22", "para": "§3", "path": "ledd-1", "norm": "plikt", "who": "", "what": "", "conditions": [], "exceptions": [], "quote": "", "test": "a duty on a ledd"}
+{"act": "lov/1988-05-06-22", "para": "§3", "path": "ledd-1", "norm": "rettighet", "who": "", "what": "", "conditions": [], "exceptions": [], "quote": "", "test": "a second rule on the same ledd"}
+{"act": "lov/1988-05-06-22", "para": "§3", "path": "ledd-7", "norm": "unntak", "who": "", "what": "", "conditions": [], "exceptions": [], "quote": "", "test": "a rule on the last ledd, in the last part when parts are small"}
+{"act": "lov/1988-05-06-22", "para": "§1", "path": "", "norm": "definisjon", "who": "", "what": "", "conditions": [], "exceptions": [], "quote": "", "test": "a rule on the § itself"}
+{"act": "lov/1988-05-06-22", "para": "§3", "path": "ledd-9", "norm": "plikt", "who": "", "what": "", "conditions": [], "exceptions": [], "quote": "", "test": "a node the § does not have: put on the §"}
+{"act": "lov/1988-05-06-22", "para": "§3b", "path": "", "norm": "forbud", "who": "", "what": "", "conditions": [], "exceptions": [], "quote": "", "test": "a repealed §: left out"}
+{"act": "lov/2099-12-31-1", "para": "§2", "path": "ledd-2", "norm": "adgang", "who": "", "what": "", "conditions": [], "exceptions": [], "quote": "", "test": "two § 2, the first repealed: put on the second"}
+{"act": "lov/2099-12-31-1", "para": "§4", "path": "ledd-1/nr-1", "norm": "plikt", "who": "", "what": "", "conditions": [], "exceptions": [], "quote": "", "test": "a nr under an elided ledd: an item that is not in force"}
+{"act": "lov/2099-12-31-1", "para": "§4", "path": "ledd-2/bokstav-a", "norm": "straff", "who": "", "what": "", "conditions": [], "exceptions": [], "quote": "", "test": "a bokstav under a repealed ledd"}
+{"act": "lov/2099-12-31-1", "para": "§6", "path": "", "norm": "kompetanse", "who": "", "what": "", "conditions": [], "exceptions": [], "quote": "", "test": "a rule on the § itself"}

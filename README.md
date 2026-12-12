@@ -90,7 +90,11 @@ wrote them on 12 December 2026, from the data fetched on 8 December.
 **AI-checked, not checked by a person.** On a sample of 100 § with the first prompt, 96 % of the model's rules were
 right and they covered 88 % of what the § say; the rules are coarse, about one per ledd. The full run used a fixed
 prompt that names the kind of norm right more often (90 % instead of 84 % on the sample), and Claude found 19 real
-norms in 20 random rules from it. `who` is empty in about a fifth of the rules. The rules are not in Lean yet.
+norms in 20 random rules from it. `who` is empty in about a fifth of the rules.
+
+In Lean, each rule is known by its kind and its place. The generator places all 279,626; Lean proves that each one
+sits on a § or ledd that exists, and that every § in force has an entry for each of its nodes in force. Lean does
+not check what a rule says.
 
 ## What Lean proves, and what it does not
 
@@ -102,6 +106,8 @@ What the kernel checks ([REPORT.md](REPORT.md)):
   in force.
 - **6,241 references that miss.** For each, the cited §, ledd or item is missing, repealed or not yet in force, as
   the tools said.
+- **Where the rules sit.** Each rule the generator placed (all 279,626) sits on a node that exists. Every node in
+  force of the 89,991 § in force has an entry, marked read when the AI found rules in its § (84,137 §).
 - **5,200 of the 13,066 issues.** The other 7,866 are only recorded. Nearly all of them point at a document outside
   the open data or at a chapter or annex, which the structure does not model.
 - The proofs use one standard axiom (`propext`), with no `sorry` and no `native_decide`.
@@ -138,7 +144,8 @@ by AI reading.
 6. **AI reading.** [tools/read/check.py](tools/read/check.py) gives each medium issue to a free model twice and writes
    [results/medium-checked.csv](results/medium-checked.csv).
 7. **Rules.** A free model reads every § and writes its rules;
-   [tools/export_rules.py](tools/export_rules.py) writes [results/rules.jsonl.gz](results/rules.jsonl.gz).
+   [tools/export_rules.py](tools/export_rules.py) writes [results/rules.jsonl.gz](results/rules.jsonl.gz), and
+   `gen_lean.py --rules` puts them in Lean.
 8. **AI checks of the list.** Claude agents read random samples against Lovdata's XML. The results are in
    [results/precision.md](results/precision.md).
 
