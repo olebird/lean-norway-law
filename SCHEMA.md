@@ -208,8 +208,12 @@ A node under a repealed or future ledd or paragraf takes that status.
     - in an act whose title says overgang or ikrafttredelse,
     - in text about repeal, transition or commencement: a § whose title says ikrafttredelse, overgang, oppheving or
       endring, or a node whose words say dagjeldende, oppheves, lød or tidligere. Old §§ are named there on purpose.
-- `id` in `results/mechanical.csv` is `M` and a short hash of the place, kind, target and quote, so the same issue
-  keeps its id from run to run.
+- `id` in `results/mechanical.csv` is `M` and a short hash of where the words are and what they say: `act`, `para`,
+  `path`, the reference's `source` (`text`, `link` or `hjemmel`; none for numbering), the `quote`, and `n`, which of
+  the targets read from those words at that place it is, counted in `refs.jsonl` order before any check (0 for the
+  first; "§ 17-3 fjerde og sjette ledd" and a range are two). Not the kind or the target: they are the parser's
+  reading, and the same issue keeps its id from run to run and when a parser fix reads it another way. Without
+  `source` and `n`, 935 groups of issues would share an id (December 2026).
 - Faults are only taken from text in force, in documents that are not amending acts ("§ 7 oppheves" points at a
   repealed § on purpose). The same issue at the same place is listed once.
 - `basis` says how the fault is known: `proved` (Lean's kernel checks it), `mechanical` (a fixed check, not proved) or `reading` (an LLM read it and a second reading confirmed it).
