@@ -1,0 +1,57 @@
+# The repo's offline checks, on every pull request and every push to main. Standard GitHub-hosted runners only.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "0 4 * * 1"  # Mondays: fetches the week's corpus on main, so every run that week shares one fetch
+
+permissions:
+  contents: read
+
+jobs:
+  lean:
+    if: github.event_name != 'schedule'  # the Lean checks don't use the corpus
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install elan (it installs the Lean that lean-toolchain names)
+        run: |
+          curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: lake build (the kernel and the NoLaw fixtures, not the corpus)
+        run: lake build
+      - name: tests/lean/check.py (build, no sorry or axioms, mutants; must end with "0 unexpected")
+        run: python3 tests/lean/check.py
+
+  python:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - run: python3 tools/check_fixtures.py
+      - run: python3 tests/structure/test_fixtures.py
+      - run: python3 tools/resolve.py --selftest
+      - run: python3 tools/read/check.py --selftest
+      - run: python3 tools/read/ui.py --selftest
+      # Lovdata's corpus, cached per ISO week, so its API is hit about once a week
+      - id: week
+        run: echo "week=$(date -u +%G-W%V)" >> "$GITHUB_OUTPUT"
+      - id: corpus
+        uses: actions/cache/restore@v6
+        with:
+          path: corpus
+          key: corpus-${{ steps.week.outputs.week }}
+      - if: steps.corpus.outputs.cache-hit != 'true'
+        run: sh tools/fetch_corpus.sh
+      - if: steps.corpus.outputs.cache-hit != 'true'  # saved now, so a failing check below still keeps the corpus
+        uses: actions/cache/save@v6
+        with:
+          path: corpus
+          key: corpus-${{ steps.week.outputs.week }}
+      - name: tests/refs/check.py (the parser gets at least 95 % of the labelled references exactly right)
+        run: |
+          python3 -c 'import sys; sys.path.insert(0, "tests/refs"); import check; ok, n = check.main([]); sys.exit(not n or ok < 0.95 * n)'
