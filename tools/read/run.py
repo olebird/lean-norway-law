@@ -1,7 +1,10 @@
 """AI reading of every § in force (lane D). tools/read/ui.py's Start runs it and Stop sends it SIGTERM.
 
   python3 tools/read/run.py                       # lover and sentrale forskrifter in force (about 88k §)
-  READ_SCOPE=acts.txt python3 tools/read/run.py   # only the acts listed in the file, one id per line
+  READ_SCOPE=acts.txt python3 tools/read/run.py   # only what the file lists, one per line: an act id, or one §
+                                                  # as act#xml_id (data/eval/items.jsonl's "key")
+  READ_STAGES=regler python3 tools/read/run.py    # rules only: no first or second reading, no triage
+  READ_OUT=out/read-sample python3 tools/read/run.py  # write to another folder than out/read/
   python3 tools/read/run.py --selftest            # offline checks: packing, quote check, resume, splitting
 
 Reads OPENROUTER_API_KEY and OPENROUTER_MODEL from .env, and lane A's out/structure.jsonl and out/catalogue.jsonl
@@ -14,7 +17,7 @@ prompts/, in this order for each chunk of text:
   and at the end, when out/faults.jsonl holds reference faults from the integration owner:
   4. triage.md   keeps a reference fault only when the text relies on the missing provision
 
-Everything goes to out/read/. The files below are also the checkpoint: one line is appended per § (or per issue) as
+Everything goes to out/read/ (or READ_OUT). The files below are also the checkpoint: one line is appended per § (or per issue) as
 soon as its request is answered, and Start skips what is already there, so Stop and Start lose at most one request.
   read.jsonl      one line per §: the first reading's issues (each with its quote checked against the text)
   confirm.jsonl   one line per flagged issue: the second reading's verdict
@@ -28,7 +31,10 @@ import collections, json, os, re, signal, subprocess, sys, tempfile, time, urlli
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from ui import DEFAULT_MODEL, ENV, KEY, MODEL, ROOT, key_info, read_env  # noqa: E402
 
-OUT = os.path.join(ROOT, "out", "read")
+OUT = os.path.join(ROOT, os.environ.get("READ_OUT") or os.path.join("out", "read"))
+RULES_ONLY = os.environ.get("READ_STAGES") == "regler"
+if os.environ.get("READ_STAGES") not in (None, "", "regler"):
+    sys.exit("READ_STAGES: leave it unset for every stage, or set it to regler for rules only")
 PROMPTS = os.path.join(ROOT, "prompts")
 API = "https://openrouter.ai/api/v1/chat/completions"
 TODAY = time.strftime("%Y-%m-%d")
@@ -507,7 +513,9 @@ def export(read, verdicts, rules):
                                "basis": "reading", "act": row["act"], "para": row["para"], "path": c["path"],
                                "quote": c["quote"], "evidence": {"marker": c["marker"]} if c["family"] == "outdated"
                                else {}, "note": f"{c['note']} Andre lesing: {v['reason']}".strip()})
-    write_atomic(os.path.join(OUT, "faults.jsonl"), "".join(json.dumps(f, ensure_ascii=False) + "\n" for f in faults))
+    if not RULES_ONLY:
+        write_atomic(os.path.join(OUT, "faults.jsonl"),
+                     "".join(json.dumps(f, ensure_ascii=False) + "\n" for f in faults))
     write_atomic(os.path.join(OUT, "rules.jsonl"), "".join(
         json.dumps({"act": row["act"], "para": row["para"], **r}, ensure_ascii=False) + "\n"
         for row in rules.values() for r in row["rules"]))
@@ -537,12 +545,15 @@ def main():
     progress()
     try:
         setup()
-        todo, by_para, catalogue = load(read_scope())
+        scope = read_scope()
+        todo, by_para, catalogue = load(scope and {s.split("#")[0] for s in scope})
+        if scope:  # a line is a whole act or one § (act#xml_id)
+            todo = [p for p in todo if p["act"] in scope or p["key"] in scope]
         para_of = {p["key"]: p for p in todo}
 
         def finished(p):
-            return p["key"] in read and p["key"] in rules and all(
-                c["id"] in verdicts for c in read[p["key"]]["issues"] if c["quote_ok"])
+            return p["key"] in rules and (RULES_ONLY or p["key"] in read and all(
+                c["id"] in verdicts for c in read[p["key"]]["issues"] if c["quote_ok"]))
 
         def counts():
             fl = [c for r in read.values() if r["key"] in para_of for c in r["issues"] if c["quote_ok"]]
@@ -552,7 +563,7 @@ def main():
         progress(**counts())
         for chunk in pack([p for p in todo if not finished(p)], READ_CHARS):  # after a stop: full chunks again
             where = f"{chunk[0]['act']} {chunk[0]['para']} … {chunk[-1]['act']} {chunk[-1]['para']}"
-            new = [p for p in chunk if p["key"] not in read]
+            new = [] if RULES_ONLY else [p for p in chunk if p["key"] not in read]
             if new:
                 progress(current=f"{where} (first reading, {len(new)} §)")
                 for row in split_run(new, lambda b: read_batch(b, by_para, catalogue),
@@ -561,7 +572,8 @@ def main():
                     read[row["key"]] = row
                     append(files["read"], [row])
                 progress(**counts())
-            cands = [c for p in chunk for c in read[p["key"]]["issues"] if c["quote_ok"] and c["id"] not in verdicts]
+            cands = [] if RULES_ONLY else [c for p in chunk for c in read[p["key"]]["issues"]
+                                           if c["quote_ok"] and c["id"] not in verdicts]
             for i in range(0, len(cands), CONFIRM_N):
                 progress(current=f"{where} (second reading, {len(cands[i:i + CONFIRM_N])} issues)")
                 for v in split_run(cands[i:i + CONFIRM_N], lambda b: confirm_batch(b, by_para, catalogue, para_of),
@@ -582,9 +594,12 @@ def main():
                     rules[row["key"]] = row
                     append(files["rules_by_para"], [row])
                 progress(**counts())
-        triage(files["triage"], by_para, catalogue)
+        if not RULES_ONLY:
+            triage(files["triage"], by_para, catalogue)
         n = export(read, verdicts, rules)
-        progress(state="done", current=None, reason=f"Finished. {n} confirmed issues are in out/read/faults.jsonl.")
+        where = os.path.relpath(OUT, ROOT)
+        progress(state="done", current=None, reason=f"Finished. {sum(len(r['rules']) for r in rules.values())} rules "
+                 f"are in {where}/rules.jsonl." if RULES_ONLY else f"Finished. {n} confirmed issues are in {where}/faults.jsonl.")
     except Stop as e:
         progress(state=e.state, current=None, reason=str(e))
         log(f"{e.state}: {e}")
@@ -647,6 +662,7 @@ def selftest():
     for stage in SCHEMAS:
         assert "{{" not in system_prompt(stage) and TODAY in system_prompt(stage), stage
     limits_selftest()
+    rules_only_selftest()
     print("selftest ok")
 
 
@@ -685,6 +701,37 @@ def limits_selftest():
         assert isinstance(outcome((403, "flagged by moderation")), Split)
     finally:
         urllib.request.urlopen, time.sleep, globals()["refresh"] = saved
+
+
+
+def rules_only_selftest():
+    """READ_STAGES=regler with a READ_SCOPE line naming one §: only that § is sent, and only to regler."""
+    global OUT, RULES_ONLY
+    ps = [{"key": f"lov/x#p{i}", "act": "lov/x", "para": f"§{i}", "title": "Plikt", "status": "inForce",
+           "paths": {"ledd-1"}, "text": f"§{i} Plikt\n(ledd-1) Kommunen skal gjøre {i}.",
+           "plain": f"Plikt Kommunen skal gjøre {i}."} for i in (1, 2)]
+    asked = []
+    rule = {"p": "P1", "path": "ledd-1", "norm": "plikt", "who": "kommunen", "what": "gjøre 2", "conditions": [],
+            "exceptions": [], "quote": "Kommunen skal gjøre 2."}
+    fake = {"setup": lambda: None, "load": lambda acts=None: (ps, {("lov/x", p["para"]): [p] for p in ps},
+                                                              {"lov/x": {"title": "Testloven"}}),
+            "ask": lambda stage, user: asked.append((stage, user)) or {"rules": [rule]}}
+    saved = {k: globals()[k] for k in fake} | {"OUT": OUT, "RULES_ONLY": RULES_ONLY}
+    d = tempfile.mkdtemp()
+    open(os.path.join(d, "scope.txt"), "w").write("lov/x#p2\n")
+    env = os.environ.get("READ_SCOPE")
+    os.environ["READ_SCOPE"] = os.path.join(d, "scope.txt")
+    globals().update(fake, OUT=d, RULES_ONLY=True)
+    try:
+        main()
+    finally:
+        globals().update(saved)
+        os.environ.pop("READ_SCOPE") if env is None else os.environ.update(READ_SCOPE=env)
+    assert [a for a, _ in asked] == ["regler"] and "§2" in asked[0][1] and "§1" not in asked[0][1], asked
+    assert [r["key"] for r in lines(os.path.join(d, "rules_by_para.jsonl"))] == ["lov/x#p2"]
+    assert not os.path.exists(os.path.join(d, "read.jsonl")) and not os.path.exists(os.path.join(d, "faults.jsonl"))
+    assert json.load(open(os.path.join(d, "progress.json")))["state"] == "done"
+    assert len(lines(os.path.join(d, "rules.jsonl"))) == 1
 
 
 if __name__ == "__main__":

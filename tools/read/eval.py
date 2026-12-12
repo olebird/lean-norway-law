@@ -3,6 +3,9 @@
   python3 tools/read/eval.py sample   # draws the 100 § into data/eval/items.jsonl (seeded, so it is reproducible)
   python3 tools/read/eval.py run      # the pipeline reads them at production batch size -> data/eval/pipeline.jsonl
   python3 tools/read/eval.py score    # precision and recall against data/eval/gold.jsonl -> data/eval/RESULTS.md
+  python3 tools/read/eval.py check FILE                # a label file (issues or rules) is complete and quotes the §
+  python3 tools/read/eval.py rules [PRED GOLD]         # rule extraction against rules_gold.jsonl: tables for RULES.md
+  python3 tools/read/eval.py rules-pairs OUT.md        # the matched and unmatched rules, for the Claude judges
 """
 import collections, json, os, random, re, sys
 
@@ -184,13 +187,137 @@ def check(path):
     rows = [json.loads(l) for l in open(path, encoding="utf-8") if l.strip()]
     bad = [] if [r["id"] for r in rows] == [i["id"] for i in items] else ["ids are not E001…E100 in order"]
     for item, r in zip(items, rows):
-        for x in r.get("issues", []):
-            if x.get("kind") not in run.FAMILY:
-                bad.append(f"{r['id']}: unknown kind {x.get('kind')!r}")
+        for x in r.get("issues", r.get("rules", [])):
+            if x.get("kind") not in run.FAMILY and x.get("norm") not in run.NORMS:
+                bad.append(f"{r['id']}: unknown kind {x.get('kind') or x.get('norm')!r}")
             if not run.quote_ok(x.get("quote", ""), item["text"]):
                 bad.append(f"{r['id']}: quote not found in the §: {x.get('quote')!r}")
-    print("\n".join(bad) or f"ok: {len(rows)} items, {sum(len(r['issues']) for r in rows)} issues")
+    n = sum(len(r.get("issues", r.get("rules", []))) for r in rows)
+    print("\n".join(bad) or f"ok: {len(rows)} items, {n} issues or rules")
+
+
+# ---------------------------------------------------------------- rules (RULES.md)
+
+def rule_pairs(pred, gold):
+    """Pair the rules of one § one-to-one: first same kind with overlapping quotes, then same kind on the same line,
+    then any kind with overlapping quotes (a kind mistake). Returns [(i, j)], unmatched pred, unmatched gold."""
+    tests = [lambda x, g: x["norm"] == g["norm"] and overlap(x["quote"], g["quote"]),
+             lambda x, g: x["norm"] == g["norm"] and x["path"] and x["path"] == g["path"],
+             lambda x, g: overlap(x["quote"], g["quote"])]
+    pairs, up, ug = [], set(range(len(pred))), set(range(len(gold)))
+    for t in tests:
+        for j in sorted(ug):
+            i = next((i for i in sorted(up) if t(pred[i], gold[j])), None)
+            if i is not None:
+                pairs.append((i, j))
+                up.discard(i)
+                ug.discard(j)
+    return pairs, sorted(up), sorted(ug)
+
+
+def folded(x, others):
+    """An unntak norm on one side that the other side wrote as an exceptions entry of a rule on the same line."""
+    return x["norm"] == "unntak" and any(o["exceptions"] and (o["path"] == x["path"] or overlap(o["quote"], x["quote"]))
+                                         for o in others)
+
+
+def rules_table(pred_name="rules_model.jsonl", gold_name="rules_gold.jsonl"):
+    load = lambda name: {r["id"]: r for r in map(json.loads, open(os.path.join(D, name), encoding="utf-8"))}
+    items, pred, gold = load("items.jsonl"), load(pred_name), load(gold_name)
+    plain = {i: " ".join(re.sub(r"^\([^)]*\) ?", "", l) for l in it["text"].split("\n")) for i, it in items.items()}
+    pct = lambda a, b: f"{100 * a / b:.0f} %" if b else "–"
+    n_pred, n_gold, conf = collections.Counter(), collections.Counter(), collections.Counter()
+    tp, fold_p, fold_g, quotes = collections.Counter(), 0, 0, collections.Counter()
+    for i in items:
+        P, G = pred[i]["rules"], gold[i]["rules"]
+        pairs, up, ug = rule_pairs(P, G)
+        n_pred.update(x["norm"] for x in P)
+        n_gold.update(g["norm"] for g in G)
+        for a, b in pairs:
+            conf[G[b]["norm"], P[a]["norm"]] += 1
+            tp[P[a]["norm"]] += P[a]["norm"] == G[b]["norm"]
+        for a in up:
+            conf["–", P[a]["norm"]] += 1
+            fold_p += folded(P[a], G)
+        for b in ug:
+            conf[G[b]["norm"], "–"] += 1
+            fold_g += folded(G[b], P)
+        for x in P:
+            q = x["quote"]
+            quotes["exact" if q and q in plain[i] else "same after quote marks, dashes, case" if run.quote_ok(q, plain[i])
+                   else "from the definitions shown" if items[i]["definitions"] and run.quote_ok(q, items[i]["definitions"])
+                   else "from another § in the batch" if any(run.quote_ok(q, plain[k]) for k in items if k != i)
+                   else "not in the text"] += 1
+    m, P_all, G_all = sum(v for (g, p), v in conf.items() if "–" not in (g, p)), sum(n_pred.values()), sum(n_gold.values())
+    out = [f"Rules: {P_all} from the model, {G_all} in gold, {m} paired (either kind).", "",
+           f"Found at all, kind aside: precision {pct(m, P_all)} ({m} of {P_all}), recall {pct(m, G_all)} ({m} of {G_all}).",
+           f"Same kind too: precision {pct(sum(tp.values()), P_all)}, recall {pct(sum(tp.values()), G_all)}.", "",
+           "| Kind | Model | Gold | Right | Precision | Recall |", "|---|---:|---:|---:|---:|---:|"]
+    for k in run.NORMS:
+        if n_pred[k] or n_gold[k]:
+            small = " (n < 5)" if min(n_pred[k], n_gold[k]) < 5 else ""
+            out.append(f"| {k}{small} | {n_pred[k]} | {n_gold[k]} | {tp[k]} | {pct(tp[k], n_pred[k])} | {pct(tp[k], n_gold[k])} |")
+    kinds = [k for k in run.NORMS if n_pred[k] or n_gold[k]] + ["–"]
+    out += ["", "Pairs by kind (rows: gold, columns: model; – = no partner):", "",
+            "| gold \\ model | " + " | ".join(kinds) + " |", "|---|" + "---:|" * len(kinds)]
+    out += [f"| {g} | " + " | ".join(str(conf[g, p] or "") for p in kinds) + " |" for g in kinds]
+    out += ["", f"Unpaired unntak written as an exceptions entry by the other side: {fold_g} in gold, {fold_p} from the "
+            f"model.", "", "Quotes (model): " + ", ".join(f"{k} {v}" for k, v in quotes.most_common()) + "."]
+    return "\n".join(out)
+
+
+def judged_table(judged_name="rules_judged.jsonl"):
+    """The Claude judges' view (rules-pairs input): fields of the paired rules, and what the unpaired ones are."""
+    J = [json.loads(l) for l in open(os.path.join(D, judged_name), encoding="utf-8")]
+    gold = {r["id"]: r for r in map(json.loads, open(os.path.join(D, "rules_gold.jsonl"), encoding="utf-8"))}
+    pred = {r["id"]: r for r in map(json.loads, open(os.path.join(D, "rules_model.jsonl"), encoding="utf-8"))}
+    pct = lambda a, b: f"{100 * a / b:.0f} %" if b else "–"
+    pairs = [x for j in J for x in j["pairs"]]
+    ok = [x for x in pairs if x.get("pair_ok", True)]
+    mo = collections.Counter(x["class"] for j in J for x in j["model_only"])
+    go = collections.Counter(x["class"] for j in J for x in j["gold_only"])
+    kind = collections.Counter(x["kind"] for x in ok if x.get("kind"))
+    n_pred, n_gold = sum(len(r["rules"]) for r in pred.values()), sum(len(r["rules"]) for r in gold.values())
+    out = [f"Pairs the judges found wrong (not the same norm): {len(pairs) - len(ok)} of {len(pairs)}; dropped below.",
+           "", f"Content precision (paired, or a real norm the gold lacks): {pct(len(ok) + mo['real'], n_pred)} "
+           f"({len(ok) + mo['real']} of {n_pred}). Model-only rules: " +
+           ", ".join(f"{k} {v}" for k, v in mo.most_common()) + ".",
+           f"Content recall (paired, or said inside a broader model rule): {pct(len(ok) + go['merged'], n_gold)} "
+           f"({len(ok) + go['merged']} of {n_gold}). Gold-only rules: " +
+           ", ".join(f"{k} {v}" for k, v in go.most_common()) + ".",
+           "Where the kinds differ in a pair: " + ", ".join(f"{k} {v}" for k, v in kind.most_common()) + ".", "",
+           "| Field (paired rules) | Right | Partial | Wrong |", "|---|---:|---:|---:|"]
+    for f in ("who", "what", "conditions", "exceptions"):
+        c = collections.Counter(x[f] for x in ok)
+        out.append(f"| {f} | {c['right']} ({pct(c['right'], len(ok))}) | {c['partial']} | {c['wrong']} |")
+    return "\n".join(out)
+
+
+def rules(pred_name="rules_model.jsonl", gold_name="rules_gold.jsonl"):
+    print(rules_table(pred_name, gold_name))
+    if pred_name == "rules_model.jsonl" and os.path.exists(os.path.join(D, "rules_judged.jsonl")):
+        print("\n" + judged_table())
+
+
+def rules_pairs(out_path, pred_name="rules_model.jsonl", gold_name="rules_gold.jsonl"):
+    """One section per §: the text, then G1… (gold) and M1… (model), and the pairs the match rule made."""
+    load = lambda name: {r["id"]: r for r in map(json.loads, open(os.path.join(D, name), encoding="utf-8"))}
+    items, pred, gold = load("items.jsonl"), load(pred_name), load(gold_name)
+    show = lambda r: json.dumps({k: r[k] for k in ("path", "norm", "who", "what", "conditions", "exceptions", "quote")},
+                                ensure_ascii=False)
+    with open(out_path, "w", encoding="utf-8") as f:
+        for i, it in items.items():
+            P, G = pred[i]["rules"], gold[i]["rules"]
+            pairs, up, ug = rule_pairs(P, G)
+            f.write(f"\n\n# {i} · {it['act']} {it['para']}\n\n```\n{it['text']}\n```\n\nGold:\n")
+            f.writelines(f"- G{k + 1}: {show(g)}\n" for k, g in enumerate(G))
+            f.write("\nModel:\n")
+            f.writelines(f"- M{k + 1}: {show(x)}\n" for k, x in enumerate(P))
+            f.write("\nPairs: " + (", ".join(f"M{a + 1}–G{b + 1}" for a, b in sorted(pairs)) or "none") +
+                    f". Model only: {', '.join(f'M{a + 1}' for a in up) or 'none'}. "
+                    f"Gold only: {', '.join(f'G{b + 1}' for b in ug) or 'none'}.\n")
 
 
 if __name__ == "__main__":
-    {"sample": sample, "run": pipeline, "score": score, "check": check}[sys.argv[1]](*sys.argv[2:])
+    {"sample": sample, "run": pipeline, "score": score, "check": check, "rules": rules,
+     "rules-pairs": rules_pairs}[sys.argv[1]](*sys.argv[2:])

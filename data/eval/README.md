@@ -70,3 +70,10 @@ Full tables: `RESULTS.md`. After the second reading, on the 100 §:
 **Side test, smaller batches:** the same 100 § read in batches of about 30k characters instead of 150k gave precision
 88 % and recall 64 % (67 % lenient), within the noise of n = 36, for about three times as many first-reading requests.
 The batch size stays at 150k. Output: `pipeline_30k.jsonl`.
+
+## Rule extraction, 2026-12-12
+
+The same 100 § were used to measure rule extraction (`prompts/regler.md`), against gold rules written by two blind
+Claude labellers and an adjudicator under `RULES_GUIDE.md`. Results, the prompt test and the full-run estimate are in
+`RULES.md`. Files: `rules_a.jsonl`, `rules_b.jsonl`, `rules_gold.jsonl`, `rules_model.jsonl` (the prompt as it was),
+`rules_model_v2.jsonl` (the prompt with the splitting conventions), `rules_judged.jsonl` (the judges' ratings).
