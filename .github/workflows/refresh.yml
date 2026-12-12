@@ -1,0 +1,48 @@
+# Weekly: rerun the pipeline on fresh Lovdata data (tools/refresh.sh) and, if results/mechanical.csv changed, open a
+# pull request with it, or update the one already open. Never pushes to main. Needs the repo setting
+# "Allow GitHub Actions to create and approve pull requests" (Settings > Actions > General).
+name: Refresh
+
+on:
+  schedule:
+    - cron: "0 5 * * 1"  # Mondays; Lovdata republishes its open data every night
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: refresh
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      BRANCH: lovdata-refresh
+    defaults:
+      run:
+        shell: bash  # -eo pipefail: a failed refresh.sh fails the job, though tee succeeds
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.x"
+      - name: tools/refresh.sh
+        run: tools/refresh.sh | tee refresh.log
+      - name: Open or update the pull request if results/mechanical.csv changed
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if git diff --quiet -- results/mechanical.csv; then echo "results/mechanical.csv unchanged"; exit 0; fi
+          { echo "Made by .github/workflows/refresh.yml, which runs tools/refresh.sh."; echo; tail -n 2 refresh.log; } > body.md
+          git switch -c "$BRANCH"
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -q -m "Issue list on Lovdata data fetched $(cat corpus/FETCHED)" -- results/mechanical.csv
+          git push -f origin "$BRANCH"
+          if gh pr view "$BRANCH" --json state --jq .state | grep -qx OPEN; then
+            gh pr edit "$BRANCH" --body-file body.md
+          else
+            gh pr create --base main --head "$BRANCH" --title "Issue list on fresh Lovdata data" --body-file body.md
+          fi
