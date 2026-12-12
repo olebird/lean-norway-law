@@ -132,6 +132,48 @@ at 80k characters.
 - **Answer: 1–2 days.** The full pipeline (first reading, second reading and rules) needs about 1,780 requests, which
   is 2 days of the cap or more.
 
+## The full run, 2026-12-12 (rules only, v2 prompt, `READ_PARALLEL=10`)
+
+- **Output.** `out/read-rules/` in the lane D worktree. It is gitignored and not in Lean yet: `gen_lean.py` has no
+  rules code.
+- **Time and cost.** 09:41 to 12:28, 2 h 46 min. 916 requests: 88,091 § in 888 batches, plus 70 answers the provider
+  dropped mid-way, which were asked again. 24M tokens in, 32M out, $0.
+- **Errors.** No 429, and no answer cut off at max_tokens. 7 transient 502, 503 and 504 errors were retried.
+- **§.** All 88,091 § done, none skipped or failed. 2,578 have no rules, which is expected for formål §, headings and
+  repealed text.
+- **Rules.** 279,626 in all, about 3.2 per §.
+
+| Kind | Rules |
+|---|---:|
+| plikt | 122,688 |
+| kompetanse | 41,651 |
+| definisjon | 29,771 |
+| virkning | 26,358 |
+| adgang | 22,114 |
+| forbud | 15,511 |
+| rettighet | 10,186 |
+| unntak | 8,129 |
+| straff | 3,218 |
+
+- **Quotes** (checked on every rule):
+  - 275,278 (98.4 %) are exact and 34 differ only in quote marks or case.
+  - 3,125 (1.1 %) are reworded.
+  - 1,189 (0.4 %) are found in another § of the same act. The rule was attached to the wrong §, so match the quote
+    to move it back.
+- **who** is empty in 62,665 rules (22 %).
+- **Spot check** of 20 random rules (AI-checked, `rules_full_spot.jsonl`):
+
+| Field | Result |
+|---|---|
+| real norm | 19 of 20 (one formål § read as definisjon) |
+| kind | 17 right, 1 defensible, 2 wrong |
+| who | 13 right, 5 partial, 2 wrong (names the object, not the implied party) |
+| what | 18 right, 2 partial |
+| conditions | 15 right, 4 partial, 1 wrong |
+| exceptions | 19 right, 1 wrong |
+| quote exact | 20 of 20 |
+| path right | 20 of 20 |
+
 ## Recommendation
 
 **Go, rules only, with the v2 prompt.** It is a separate commit on the branch, so it is easy to read or revert.
