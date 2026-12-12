@@ -30,11 +30,32 @@ For hver norm:
 - `what`: hva normen går ut på, kort og med egne ord.
 - `conditions`: vilkårene for at normen gjelder, hver kort. Tom liste hvis ingen.
 - `exceptions`: unntak som står i samme tekst, hver kort. Tom liste hvis ingen.
-- `quote`: kjernen av ordene normen bygger på, kopiert tegn for tegn fra paragrafen, høyst 25 ord.
+- `quote`: kjernen av ordene normen bygger på, kopiert tegn for tegn fra paragrafen (også nynorsk og gammel
+  rettskrivning, uendret), høyst 25 ord.
 
-En liste med vilkår eller tilfeller (bokstav a, b, c) er vanligvis én norm med flere vilkår, ikke én norm per bokstav.
-Formålsbestemmelser, overskrifter og opphevede paragrafer har ingen normer. Hold hvert felt kort: svaret blir langt når
-det er mange paragrafer.
+## Slik deler du teksten i normer
+
+- **Én norm per rettsvirkning for én adressat.** Et ledd har ofte flere normer: to setninger med to ulike plikter er to
+  normer, og en setning som både pålegger og gir adgang («skal søke og kan klage») er to normer. Slå ikke sammen ulike
+  normer i samme ledd til én. Den samme plikten sagt to ganger er én norm.
+- **Lister.** En liste med vilkår eller tilfeller (bokstav a, b, c) som fører til én rettsvirkning, er én norm med
+  listepunktene som `conditions`. En liste over hva en plikt omfatter («søknaden skal inneholde a, b, c») er også én norm.
+  Men en liste med definerte uttrykk gir én `definisjon` per uttrykk.
+- **Unntak.** Et unntak fra en norm i samme ledd («med mindre», «unntatt», «dette gjelder ikke når») føres i normens
+  `exceptions`. En setning, et ledd eller en paragraf som setter en regel et annet sted ut av kraft («første ledd gjelder
+  ikke for …», «kravet i § 5 gjelder ikke når …»), er en egen `unntak`-norm.
+- **Påbud i presens eller passiv** («disputasen ledes av dekan», «søknaden sendes til …», «beløpet reguleres årlig»,
+  «utgiftene dekkes av staten») er `plikt`, ikke `virkning`. «bør» er også `plikt`. `virkning` er bare en rettsvirkning
+  som inntrer uten at noen skal gjøre noe.
+- **`kompetanse` eller `adgang`.** `kompetanse` når noen kan treffe en avgjørelse som binder eller endrer andres
+  stilling, også i passiv: vedtak, forskrift, tillatelse, pålegg, dispensasjon («kan gjøre unntak»), å ansette, oppnevne
+  eller godkjenne («kan ansettes», «kan utstedes»). `adgang` når noen kan handle eller velge selv.
+- **Sanksjoner** formulert som kompetanse («kan ilegge overtredelsesgebyr») er `straff`.
+- **`rettighet`**: «har rett til», «har krav på», «kan kreve» (et krav mot noen).
+- **Virkeområde.** I en paragraf om virkeområde er både «gjelder for …» og «gjelder ikke for …» `definisjon`.
+- Formålsbestemmelser, overskrifter, opphevede paragrafer og rene henvisninger («Se § 5») har ingen normer.
+
+Hold hvert felt kort.
 
 ## Hva du skal svare
 
