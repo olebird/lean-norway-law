@@ -3,22 +3,22 @@
 This project takes Norwegian law in force (lover and sentrale forskrifter) from Lovdata's open data and writes it in
 Lean 4, a programming language with a proof checker. Python tools read every act, find the references in it, and
 look each one up. Where a reference points at nothing, the tools list an issue. Lean's kernel, a small program that
-checks every proof, then checks 181,308 references and 5,453 of the issues against the data. It is an independent
+checks every proof, then checks 181,775 references and 5,200 of the issues against the data. It is an independent
 open-source project, not made by Lovdata.
 
-The numbers below are as of 10 December 2026, from Lovdata's open data fetched on 8 December 2026: 5,933 documents
+The numbers below are as of 12 December 2026, from Lovdata's open data fetched on 8 December 2026: 5,933 documents
 with 95,788 paragrafs (§§) ([REPORT.md](REPORT.md)).
 
 ## What it found
 
-[results/mechanical.csv](results/mechanical.csv) lists **13,239 issues**. Each has a `confidence`: how likely it is an
+[results/mechanical.csv](results/mechanical.csv) lists **13,066 issues**. Each has a `confidence`: how likely it is an
 error that needs fixing.
 
 | Level | Issues | What it means |
 |---|---:|---|
 | `high` | 2 | A § numbered twice in the same act. |
-| `medium` | 603 | A reference to a §, ledd (subsection) or list item that the tools cannot find in the cited act. This is the kind of error that needs fixing. It needs reading: many are the tools' misreading. |
-| `low` | 12,634 | Unlikely to be an error that needs fixing. Among them are 2,546 hjemmel issues and 582 references to a repealed provision. |
+| `medium` | 520 | A reference to a §, ledd (subsection) or list item that the tools cannot find in the cited act. This is the kind of error that needs fixing. It needs reading: many are the tools' misreading. |
+| `low` | 12,544 | Unlikely to be an error that needs fixing. Among them are 2,546 hjemmel issues and 579 references to a repealed provision. |
 
 **What Lovdata said.** On 8 December 2026 the project sent Lovdata 36 issues. Lovdata replied on 10 December and
 confirmed that these reference errors are real. Lovdata also said that two kinds need no fix:
@@ -30,7 +30,7 @@ confirmed that these reference errors are real. Lovdata also said that two kinds
 So every hjemmel issue and every reference to a repealed provision is `low`, with the reason in the `note` column.
 They are still mostly true.
 
-Over half of the low issues (7,074, hjemmel issues included) point at a document that is not in the open data:
+Over half of the low issues (7,158, hjemmel issues included) point at a document that is not in the open data:
 `found` is `notInCorpus`. That is, for example, an act repealed before 2001 or an EU act ([SCHEMA.md](SCHEMA.md),
 section 6). The CSV calls it "a law that is not in force". An issue is also low when it sits where old §§ are named
 on purpose, such as transition and commencement text. [SCHEMA.md](SCHEMA.md) section 7 has the full list.
@@ -41,9 +41,10 @@ Lovdata's XML ([results/precision.md](results/precision.md), verdicts in [result
 - Medium kind (a cited §, ledd or item missing): 17 of 52 real, about a third (95% range 22–46%).
 - Hjemmel and repealed issues together: 39 of 48 true, 81% (95% range 68–90%).
 
-A free AI model then read all 603 medium issues twice, with two different prompts
+On 9 December a free AI model read all 603 medium issues of that day twice, with two different prompts
 ([results/medium-checked.csv](results/medium-checked.csv)). Both readings said real for 198 (confirmed), one did for
-64 (split), and neither did for 341 (rejected). On issues Claude had checked, 15 of 16 confirmed ones were real. That
+64 (split), and neither did for 341 (rejected). Parser fixes on 12 December removed 83 of them, mostly rejected ones:
+of the 520 medium issues now, 194 are confirmed, 55 split, 266 rejected and 5 not read yet. On issues Claude had checked, 15 of 16 confirmed ones were real. That
 test set has more real issues than the medium list as a whole, so on the whole list expect roughly 8 to 9 of 10
 confirmed issues to be real. Requiring both readings also misses about a third of the real ones (9 of 24). 7 of the
 36 issues sent to Lovdata are medium, and the model confirmed all 7.
@@ -57,11 +58,11 @@ One row per issue. High first, then medium, then low.
 | `id` | The issue's id. It stays the same from run to run ([SCHEMA.md](SCHEMA.md), section 7). |
 | `issue` | The kind of issue in plain words, such as "Refers to a § that does not exist". |
 | `confidence` | `high`, `medium` or `low`, as above ([SCHEMA.md](SCHEMA.md), section 7). |
-| `act` | Lovdata's id for the act the issue is in, such as `forskrift/1976-06-25-5`. |
+| `act` | Lovdata's id for the act the issue is in, such as `forskrift/1983-10-20-1580`. |
 | `act_title` | That act's title. |
-| `where` | The § and the place in it, such as `§9 ledd-5`. Blank when the words sit outside any §. |
+| `where` | The § and the place in it, such as `§8 ledd-4`. Blank when the words sit outside any §. |
 | `quote` | The exact words the issue rests on. |
-| `points_to` | What the words were read as: act, chapter, § and place, such as `lov/2005-05-20-28 §339 nr-2`. |
+| `points_to` | What the words were read as: act, chapter, § and place, such as `forskrift/1983-10-20-1580 §10 ledd-6`. |
 | `found` | What the tools found there: `missingPara` (no such §), `missingSub` (no such ledd or item), `repealed`, `notInCorpus` and others ([SCHEMA.md](SCHEMA.md), section 6). Blank for numbering issues. |
 | `lovdata` | A link to the act on lovdata.no, at the § where the issue is. It links to the citing text, not the target. |
 | `note` | Why the issue has its confidence, or what was found. |
@@ -73,7 +74,7 @@ and `medium`. In Python:
 import csv
 rows = list(csv.DictReader(open("results/mechanical.csv", encoding="utf-8")))
 medium = [r for r in rows if r["confidence"] == "medium"]
-print(len(medium))  # 603
+print(len(medium))  # 520
 ```
 
 `results/medium-checked.csv` has the same `id`. Its `result` column says confirmed, split or rejected, and the
@@ -85,11 +86,11 @@ Lean checks the tools' reading against the data. It does not check that the tool
 
 What the kernel checks ([REPORT.md](REPORT.md)):
 
-- **181,308 references that resolve.** For each, the citing place exists, and the cited act, § and ledd exist and are
+- **181,775 references that resolve.** For each, the citing place exists, and the cited act, § and ledd exist and are
   in force.
-- **6,508 references that miss.** For each, the cited §, ledd or item is missing, repealed or not yet in force, as
+- **6,241 references that miss.** For each, the cited §, ledd or item is missing, repealed or not yet in force, as
   the tools said.
-- **5,453 of the 13,239 issues.** The other 7,786 are only recorded. Nearly all of them point at a document outside
+- **5,200 of the 13,066 issues.** The other 7,866 are only recorded. Nearly all of them point at a document outside
   the open data or at a chapter or annex, which the structure does not model.
 - The proofs use one standard axiom (`propext`), with no `sorry` and no `native_decide`.
 
@@ -105,7 +106,7 @@ What it does not show:
   annexes.
 - **That an issue needs fixing.** That is a legal judgement, as Lovdata's answer on hjemmel shows.
 
-So "proved" does not mean "a real error". The 5,453 proved issues include 4,348 references to a § or ledd that is not
+So "proved" does not mean "a real error". The 5,200 proved issues include 4,098 references to a § or ledd that is not
 there, and AI checks found that kind real about a third of the time. That is why the medium issues get a second check
 by AI reading.
 

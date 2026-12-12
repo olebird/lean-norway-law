@@ -39,7 +39,7 @@ Reproduce with `tools/fetch_corpus.sh && python3 tools/measure_corpus.py`.
 - **Old and new acts share short titles.** `forvaltningsloven` names both the 1967 act and the 2025 act, and
   `barnelova` names both the 1981 and the 2025 act. 20 names are shared by two laws, 188 by any two documents.
 
-## The whole corpus in Lean (2026-12-08; references added 2026-12-09)
+## The whole corpus in Lean (2026-12-08; references added 2026-12-09; rebuilt 2026-12-12)
 
 Reproduce with `python3 tools/gen_lean.py --structure out/structure.jsonl --catalogue out/catalogue.jsonl --refs
 out/refs.resolved.jsonl --faults out/faults.jsonl --out out/lean --root Corpus`, then `sh tools/build_corpus.sh`. The generated Lean is not committed.
@@ -48,18 +48,18 @@ out/refs.resolved.jsonl --faults out/faults.jsonl --out out/lean --root Corpus`,
 |---|---:|
 | Acts | 5,933 |
 | Nodes (paragrafs, ledd, list items) | 349,268 |
-| Lean modules | 420 structure, 454 reference (at most 400 each), 133 fault (at most 100 each), 3 index |
+| Lean modules | 210 structure, 455 reference (at most 400 each), 131 fault (at most 100 each), 3 index |
 | Generated Lean | 65 MB |
-| References that resolve, checked by the kernel (`Ref.ok`) | 181,308 |
-| References that miss, outcome checked by the kernel (`Miss.ok`) | 6,508 |
-| Issues in `results/mechanical.csv` | 13,239 |
-| Issues proved by Lean's kernel | 5,453 |
-| Issues only recorded (basis `mechanical`) | 7,786 |
-| Theorems | 1,174: `ok` and `misses_ok` in each reference module, `ok` and `proved` in each fault module |
+| References that resolve, checked by the kernel (`Ref.ok`) | 181,775 |
+| References that miss, outcome checked by the kernel (`Miss.ok`) | 6,241 |
+| Issues in `results/mechanical.csv` | 13,066 |
+| Issues proved by Lean's kernel | 5,200 |
+| Issues only recorded (basis `mechanical`) | 7,866 |
+| Theorems | 1,172: `ok` and `misses_ok` in each reference module, `ok` and `proved` in each fault module |
 | Axioms they use | `propext` only (no `sorry`, no `native_decide`) |
-| Clean build, 4 modules at a time | 11 min 24 s; peak 6.4 GB for all Lean processes together, on an 18 GB Mac |
+| Clean build, 4 modules at a time | 11 min 24 s; peak 6.4 GB for all Lean processes together, on an 18 GB Mac. The 12 December rebuild took 15 min 37 s, with other work running; its largest Lean process peaked at 4.4 GB. |
 
-The proved issues: 4,348 references to a § or ledd that is not there, 558 to a repealed §, 285 hjemmel to a repealed or
+The proved issues: 4,098 references to a § or ledd that is not there, 555 to a repealed §, 285 hjemmel to a repealed or
 missing §, 14 to a § not yet in force, and 248 numbering faults (77 skipped, 2 duplicated, 169 ledd numbers off).
 An issue is proved when its target is a § in the structure. A reference to a chapter or vedlegg is only recorded,
 because the structure does not model them.
@@ -74,9 +74,9 @@ because the structure does not model them.
 
 **References.** Every reference that resolves is a `Ref` from the citing place to the cited one. `Ref.ok` holds when
 the citing place exists and the cited act, § and ledd exist and are in force. Each reference module proves
-`refs.all Ref.ok = true` by `decide +kernel`, so the kernel itself looks up all 181,308 places. Of the 193,694
-references that resolve, the other 12,386 point to a chapter, which the structure does not model. References that miss
-(a § or ledd not there, repealed, not yet in force) are a `Miss` with the same evidence a fault carries, so 6,508
+`refs.all Ref.ok = true` by `decide +kernel`, so the kernel itself looks up all 181,775 places. Of the 195,299
+references that resolve, the other 13,524 point to a chapter, which the structure does not model. References that miss
+(a § or ledd not there, repealed, not yet in force) are a `Miss` with the same evidence a fault carries, so 6,241
 outcomes are proved whether or not they became an issue.
 
 The kernel rejected the first reference module. A check that does what `Ref.ok` does then found 1,259 references the
