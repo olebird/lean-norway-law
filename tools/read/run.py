@@ -316,6 +316,11 @@ def ask(stage, user):
             reasoning = ((u.get("completion_tokens_details") or {}).get("reasoning_tokens")) or 0
             log(f"{stage} {len(user):>7} chars  in {u.get('prompt_tokens')} out {u.get('completion_tokens')} "
                 f"(reasoning {reasoning})  {secs:.0f}s  {fin}")
+            if fin == "error":  # the provider dropped the answer mid-way; a backend reset hits every request in flight
+                with LOCK:
+                    R["pause_until"] = max(R["pause_until"], time.time() + 30)
+                waited += 30
+                continue
             if fin == "length":
                 raise Split("the answer was cut off at max_tokens")
             if fin == "content_filter":
@@ -740,7 +745,8 @@ def limits_selftest():
         code, body = replies.pop(0)
         if code != 200:
             raise urllib.error.HTTPError(API, code, "x", {}, io.BytesIO(body.encode()))
-        return io.BytesIO(json.dumps({"choices": [{"finish_reason": "stop", "message": {"content": body}}],
+        fin = "error" if body == "<dropped>" else "stop"
+        return io.BytesIO(json.dumps({"choices": [{"finish_reason": fin, "message": {"content": body}}],
                                       "usage": {"prompt_tokens": 1, "completion_tokens": 1}}).encode())
     saved = urllib.request.urlopen, time.sleep, globals()["refresh"]
     urllib.request.urlopen, time.sleep, globals()["refresh"] = fake_urlopen, slept.append, lambda: None
@@ -755,6 +761,11 @@ def limits_selftest():
     try:
         assert outcome((429, "Rate limit exceeded: per minute"), (200, '{"funn": []}')) == {"funn": []}
         assert len(slept) == 1 and 14 < slept[0] <= 15 and R["pause_until"] > 0, slept  # waited in pace()
+        R["pause_until"] = 0.0
+        slept.clear()
+        assert outcome((200, "<dropped>"), (200, "<dropped>"), (200, '{"funn": []}')) == {"funn": []}, \
+            "a dropped answer is asked again, never split"
+        assert len(slept) == 2, slept
         R["pause_until"] = 0.0
         e = outcome((402, "no credit"), (402, "no credit"), (402, "no credit"))
         assert isinstance(e, Stop) and e.state == "error" and "402" in str(e), e
