@@ -80,6 +80,18 @@ print(len(medium))  # 520
 `results/medium-checked.csv` has the same `id`. Its `result` column says confirmed, split or rejected, and the
 `first_reason` and `second_reason` columns give the model's reasons.
 
+## The rules in each § (AI-extracted)
+
+[results/rules.jsonl.gz](results/rules.jsonl.gz) holds **279,626 rules** from all 88,091 § in force, one JSON line
+each: the kind of norm (duty, prohibition, permission, power, right, exception, definition, penalty, effect), who,
+what, conditions, exceptions and the exact words it comes from ([SCHEMA.md](SCHEMA.md), section 8). A free AI model
+wrote them on 12 December 2026, from the data fetched on 8 December.
+
+**AI-checked, not checked by a person.** On a sample of 100 § with the first prompt, 96 % of the model's rules were
+right and they covered 88 % of what the § say; the rules are coarse, about one per ledd. The full run used a fixed
+prompt that names the kind of norm right more often (90 % instead of 84 % on the sample), and Claude found 19 real
+norms in 20 random rules from it. `who` is empty in about a fifth of the rules. The rules are not in Lean yet.
+
 ## What Lean proves, and what it does not
 
 Lean checks the tools' reading against the data. It does not check that the tools read the text right.
@@ -125,7 +137,9 @@ by AI reading.
    each one.
 6. **AI reading.** [tools/read/check.py](tools/read/check.py) gives each medium issue to a free model twice and writes
    [results/medium-checked.csv](results/medium-checked.csv).
-7. **AI checks of the list.** Claude agents read random samples against Lovdata's XML. The results are in
+7. **Rules.** A free model reads every § and writes its rules;
+   [tools/export_rules.py](tools/export_rules.py) writes [results/rules.jsonl.gz](results/rules.jsonl.gz).
+8. **AI checks of the list.** Claude agents read random samples against Lovdata's XML. The results are in
    [results/precision.md](results/precision.md).
 
 More detail:

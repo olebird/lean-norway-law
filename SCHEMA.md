@@ -239,6 +239,10 @@ A node under a repealed or future ledd or paragraf takes that status.
 
 `norm` is one of `plikt`, `forbud`, `adgang`, `kompetanse`, `rettighet`, `unntak`, `definisjon`, `straff` or `virkning`.
 
+The full run of 12 December 2026 is committed as `results/rules.jsonl.gz` (written by `tools/export_rules.py`). The
+export moves a rule to the § that holds its quote when that is the only § of the act with it (1,136 rules); every
+other rule is as the model wrote it. `quote` is copied exactly from the § for about 98 % of rules.
+
 ## 9. Out of scope in v1
 
 - **Content of `vedlegg` units.** Annexes often hold EU acts or conventions as consolidated text, with
