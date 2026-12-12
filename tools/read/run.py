@@ -5,6 +5,7 @@
                                                   # as act#xml_id (data/eval/items.jsonl's "key")
   READ_STAGES=regler python3 tools/read/run.py    # rules only: no first or second reading, no triage
   READ_OUT=out/read-sample python3 tools/read/run.py  # write to another folder than out/read/
+  READ_PARALLEL=10 python3 tools/read/run.py      # up to 10 chunks at once (default 1); the 19-a-minute limit holds
   python3 tools/read/run.py --selftest            # offline checks: packing, quote check, resume, splitting
 
 Reads OPENROUTER_API_KEY and OPENROUTER_MODEL from .env, and lane A's out/structure.jsonl and out/catalogue.jsonl
@@ -26,13 +27,15 @@ soon as its request is answered, and Start skips what is already there, so Stop 
   faults.jsonl, rules.jsonl  the confirmed issues and the rules in SCHEMA 7 and 8 shape, rewritten when the run ends
   progress.json   the page's view (shape in ui.py's docstring), rewritten atomically after every request
 """
-import collections, json, os, re, signal, subprocess, sys, tempfile, time, urllib.error, urllib.request
+import collections, json, os, re, signal, subprocess, sys, tempfile, threading, time, urllib.error, urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from ui import DEFAULT_MODEL, ENV, KEY, MODEL, ROOT, key_info, read_env  # noqa: E402
 
 OUT = os.path.join(ROOT, os.environ.get("READ_OUT") or os.path.join("out", "read"))
 RULES_ONLY = os.environ.get("READ_STAGES") == "regler"
+PARALLEL = max(1, min(10, int(os.environ.get("READ_PARALLEL") or 1)))  # chunks read at once
+LOCK = threading.RLock()  # the rate window, the counters in R, the checkpoint files and progress.json
 if os.environ.get("READ_STAGES") not in (None, "", "regler"):
     sys.exit("READ_STAGES: leave it unset for every stage, or set it to regler for rules only")
 PROMPTS = os.path.join(ROOT, "prompts")
@@ -215,7 +218,7 @@ SETTINGS = {"lesing": (48_000, "medium"), "kontroll": (32_000, "medium"), "regle
             "triage": (16_000, "low")}  # max_tokens (reasoning counts too) and reasoning effort per stage
 
 R = {"key": None, "model": None, "free": False, "left": None, "sent": collections.deque(), "requests": 0,
-     "tokens_in": 0, "tokens_out": 0, "cost_usd": 0.0}
+     "tokens_in": 0, "tokens_out": 0, "cost_usd": 0.0, "pause_until": 0.0}
 
 
 def setup():
@@ -243,15 +246,21 @@ def cap_reached():
 
 
 def pace():
-    """At most PER_MINUTE requests in any 60 seconds."""
+    """At most PER_MINUTE requests in any 60 seconds, across threads; first wait out a 429 pause any thread set."""
+    with LOCK:
+        wait = R["pause_until"] - time.time()
+    if wait > 0:
+        time.sleep(wait)
     sent = R["sent"]
     while True:
-        while sent and time.time() - sent[0] >= 60:
-            sent.popleft()
-        if len(sent) < PER_MINUTE:
-            break
-        time.sleep(60.5 - (time.time() - sent[0]))
-    sent.append(time.time())
+        with LOCK:
+            while sent and time.time() - sent[0] >= 60:
+                sent.popleft()
+            if len(sent) < PER_MINUTE:
+                sent.append(time.time())
+                return
+            wait = 60.5 - (time.time() - sent[0])
+        time.sleep(wait)
 
 
 def system_prompt(stage):
@@ -271,15 +280,17 @@ def ask(stage, user):
     data = json.dumps(body).encode()
     bad_json, waited = 0, 0
     for attempt in range(10):
-        if R["free"]:
-            if R["requests"] and R["requests"] % CHECK_EVERY == 0 or R["left"] is not None and R["left"] <= 0:
-                refresh()
-            if R["left"] is not None and R["left"] <= 0:
-                raise cap_reached()
+        with LOCK:
+            if R["free"]:
+                if R["requests"] and R["requests"] % CHECK_EVERY == 0 or R["left"] is not None and R["left"] <= 0:
+                    refresh()
+                if R["left"] is not None and R["left"] <= 0:
+                    raise cap_reached()
         pace()
-        R["requests"] += 1
-        if R["left"] is not None:
-            R["left"] -= 1
+        with LOCK:
+            R["requests"] += 1
+            if R["left"] is not None:
+                R["left"] -= 1
         t0, retry_after = time.time(), None
         req = urllib.request.Request(API, data, {"Authorization": f"Bearer {R['key']}",
                                                  "Content-Type": "application/json"})
@@ -296,9 +307,10 @@ def ask(stage, user):
         secs = time.time() - t0
         if code == 200:
             u = d.get("usage") or {}
-            R["tokens_in"] += u.get("prompt_tokens") or 0
-            R["tokens_out"] += u.get("completion_tokens") or 0
-            R["cost_usd"] += float(u.get("cost") or 0)
+            with LOCK:
+                R["tokens_in"] += u.get("prompt_tokens") or 0
+                R["tokens_out"] += u.get("completion_tokens") or 0
+                R["cost_usd"] += float(u.get("cost") or 0)
             choice = (d.get("choices") or [{}])[0]
             fin = choice.get("finish_reason")
             reasoning = ((u.get("completion_tokens_details") or {}).get("reasoning_tokens")) or 0
@@ -323,6 +335,10 @@ def ask(stage, user):
                 refresh()  # only for the numbers on the page: the message itself says the day's cap is reached
                 raise cap_reached()
             wait = float(retry_after) if (retry_after or "").replace(".", "").isdigit() else min(300, 15 * 2 ** attempt)
+            with LOCK:  # every thread waits it out in pace(), not just this one
+                R["pause_until"] = max(R["pause_until"], time.time() + wait)
+            waited += wait
+            continue
         elif code == 402:
             if attempt >= 2:
                 raise Stop("OpenRouter answered 402: the key has no credit left for this model (or its credit limit "
@@ -497,6 +513,11 @@ P = {}
 
 
 def progress(**kw):
+    with LOCK:
+        _progress(**kw)
+
+
+def _progress(**kw):
     P.update(kw, tokens_in=R["tokens_in"], tokens_out=R["tokens_out"], cost_usd=round(R["cost_usd"], 4),
              requests_left_today=R["left"], updated=time.strftime("%Y-%m-%dT%H:%M:%S%z"))
     write_atomic(os.path.join(OUT, "progress.json"), json.dumps(P, ensure_ascii=False, indent=1))
@@ -560,8 +581,17 @@ def main():
             return dict(total=len(todo), done=sum(map(finished, todo)), flagged=len(fl),
                         confirmed=sum(1 for c in fl if verdicts.get(c["id"], {}).get("verdict") == "confirmed"))
 
-        progress(**counts())
-        for chunk in pack([p for p in todo if not finished(p)], READ_CHARS):  # after a stop: full chunks again
+        def tick(**kw):
+            with LOCK:
+                progress(**counts(), **kw)
+
+        def save(path, d, key, row):
+            with LOCK:
+                d[key] = row
+                append(path, [row])
+
+        def do_chunk(chunk):
+            nonlocal recent
             where = f"{chunk[0]['act']} {chunk[0]['para']} … {chunk[-1]['act']} {chunk[-1]['para']}"
             new = [] if RULES_ONLY else [p for p in chunk if p["key"] not in read]
             if new:
@@ -569,34 +599,37 @@ def main():
                 for row in split_run(new, lambda b: read_batch(b, by_para, catalogue),
                                      lambda p, why: {"key": p["key"], "act": p["act"], "para": p["para"],
                                                      "issues": [], "skipped": why}):
-                    read[row["key"]] = row
-                    append(files["read"], [row])
-                progress(**counts())
+                    save(files["read"], read, row["key"], row)
+                tick()
             cands = [] if RULES_ONLY else [c for p in chunk for c in read[p["key"]]["issues"]
                                            if c["quote_ok"] and c["id"] not in verdicts]
             for i in range(0, len(cands), CONFIRM_N):
                 progress(current=f"{where} (second reading, {len(cands[i:i + CONFIRM_N])} issues)")
                 for v in split_run(cands[i:i + CONFIRM_N], lambda b: confirm_batch(b, by_para, catalogue, para_of),
                                    lambda c, why: {"id": c["id"], "verdict": "skipped", "reason": why}):
-                    verdicts[v["id"]] = v
-                    append(files["confirm"], [v])
+                    save(files["confirm"], verdicts, v["id"], v)
                     c = next(x for x in cands if x["id"] == v["id"])
                     if v["verdict"] == "confirmed":
                         p = para_of[c["id"].rsplit("#", 1)[0]]
-                        recent = (recent + [{"act": p["act"], "para": p["para"], "kind": c["kind"],
-                                             "text": f"«{c['quote']}» {c['note']}"}])[-20:]
-                progress(recent=recent, **counts())
+                        with LOCK:
+                            recent = (recent + [{"act": p["act"], "para": p["para"], "kind": c["kind"],
+                                                 "text": f"«{c['quote']}» {c['note']}"}])[-20:]
+                tick(recent=recent)
             for piece in pack([p for p in chunk if p["key"] not in rules], RULE_CHARS):
                 progress(current=f"{where} (rules, {len(piece)} §)")
                 for row in split_run(piece, lambda b: rules_batch(b, by_para, catalogue),
                                      lambda p, why: {"key": p["key"], "act": p["act"], "para": p["para"],
                                                      "rules": [], "skipped": why}):
-                    rules[row["key"]] = row
-                    append(files["rules_by_para"], [row])
-                progress(**counts())
+                    save(files["rules_by_para"], rules, row["key"], row)
+                tick()
+
+        tick()
+        # after a stop: full chunks again. Rules only: one job per rule batch, so READ_PARALLEL fills every thread
+        run_all(list(pack([p for p in todo if not finished(p)], RULE_CHARS if RULES_ONLY else READ_CHARS)), do_chunk)
         if not RULES_ONLY:
             triage(files["triage"], by_para, catalogue)
-        n = export(read, verdicts, rules)
+        with LOCK:
+            n = export(read, verdicts, rules)
         where = os.path.relpath(OUT, ROOT)
         progress(state="done", current=None, reason=f"Finished. {sum(len(r['rules']) for r in rules.values())} rules "
                  f"are in {where}/rules.jsonl." if RULES_ONLY else f"Finished. {n} confirmed issues are in {where}/faults.jsonl.")
@@ -604,7 +637,8 @@ def main():
         progress(state=e.state, current=None, reason=str(e))
         log(f"{e.state}: {e}")
         try:
-            export(read, verdicts, rules)
+            with LOCK:
+                export(read, verdicts, rules)
         except Stop:
             pass
     except Exception as e:  # a bug: say so on the page instead of dying silently
@@ -621,6 +655,36 @@ def triage(path, by_para, catalogue):
         progress(current=f"triage of reference faults ({i} of {len(todo)})")
         append(path, split_run(todo[i:i + TRIAGE_N], lambda b: triage_batch(b, by_para, catalogue),
                                lambda f, why: {"id": f["id"], "keep": True, "reason": f"not triaged: {why}"}))
+
+
+def run_all(jobs, fn, n=None):
+    """fn(job) for each job, n at a time. The threads are daemons, so a stop never waits for a request in flight;
+    the first Stop (or crash) is raised here once the jobs already running are done."""
+    n = n or PARALLEL
+    if n == 1:
+        for j in jobs:
+            fn(j)
+        return
+    todo, errors = collections.deque(jobs), []
+
+    def work():
+        while not errors:
+            with LOCK:
+                if not todo:
+                    return
+                j = todo.popleft()
+            try:
+                fn(j)
+            except BaseException as e:  # Stop is a BaseException
+                errors.append(e)
+    threads = [threading.Thread(target=work, daemon=True) for _ in range(n)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        while t.is_alive():
+            t.join(0.5)  # short joins keep the main thread free to take SIGTERM's Stop
+    if errors:
+        raise errors[0]
 
 
 def pack(items, limit):
@@ -663,6 +727,7 @@ def selftest():
         assert "{{" not in system_prompt(stage) and TODAY in system_prompt(stage), stage
     limits_selftest()
     rules_only_selftest()
+    parallel_selftest()
     print("selftest ok")
 
 
@@ -689,7 +754,8 @@ def limits_selftest():
             return e
     try:
         assert outcome((429, "Rate limit exceeded: per minute"), (200, '{"funn": []}')) == {"funn": []}
-        assert slept == [15], slept
+        assert len(slept) == 1 and 14 < slept[0] <= 15 and R["pause_until"] > 0, slept  # waited in pace()
+        R["pause_until"] = 0.0
         e = outcome((402, "no credit"), (402, "no credit"), (402, "no credit"))
         assert isinstance(e, Stop) and e.state == "error" and "402" in str(e), e
         e = outcome((429, '{"error": {"message": "Rate limit exceeded: free-models-per-day"}}'))
@@ -732,6 +798,39 @@ def rules_only_selftest():
     assert not os.path.exists(os.path.join(d, "read.jsonl")) and not os.path.exists(os.path.join(d, "faults.jsonl"))
     assert json.load(open(os.path.join(d, "progress.json")))["state"] == "done"
     assert len(lines(os.path.join(d, "rules.jsonl"))) == 1
+
+
+
+def parallel_selftest():
+    """READ_PARALLEL: 12 § as 12 chunks on 4 threads; each § is written exactly once, and a restart asks nothing."""
+    global OUT, RULES_ONLY, PARALLEL, RULE_CHARS
+    ps = [{"key": f"lov/x#p{i}", "act": "lov/x", "para": f"§{i}", "title": "Plikt", "status": "inForce",
+           "paths": {"ledd-1"}, "text": f"§{i} Plikt\n(ledd-1) Kommunen skal gjøre {i}.",
+           "plain": f"Plikt Kommunen skal gjøre {i}."} for i in range(12)]
+    asked = []
+
+    def fake_ask(stage, user):
+        asked.append(stage)
+        time.sleep(0.01)  # let the threads overlap
+        return {"rules": [{"p": "P1", "path": "ledd-1", "norm": "plikt", "who": "kommunen", "what": "gjøre",
+                           "conditions": [], "exceptions": [], "quote": "Kommunen skal gjøre"}]}
+    fake = {"setup": lambda: None, "ask": fake_ask,
+            "load": lambda acts=None: (ps, {("lov/x", p["para"]): [p] for p in ps}, {"lov/x": {"title": "Testloven"}})}
+    saved = {k: globals()[k] for k in fake} | {"OUT": OUT, "RULES_ONLY": RULES_ONLY, "PARALLEL": PARALLEL,
+                                               "RULE_CHARS": RULE_CHARS}
+    d = tempfile.mkdtemp()
+    env = os.environ.pop("READ_SCOPE", None)
+    globals().update(fake, OUT=d, RULES_ONLY=True, PARALLEL=4, RULE_CHARS=10)
+    try:
+        main()
+        first = len(asked)
+        main()
+    finally:
+        globals().update(saved)
+        if env is not None:
+            os.environ["READ_SCOPE"] = env
+    keys = [r["key"] for r in lines(os.path.join(d, "rules_by_para.jsonl"))]
+    assert sorted(keys) == sorted(p["key"] for p in ps) and first == 12 and len(asked) == 12, (keys, asked)
 
 
 if __name__ == "__main__":
