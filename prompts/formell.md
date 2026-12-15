@@ -45,6 +45,12 @@ For hver regel:
   «gjelder ikke», «utstedes ikke for …», «kan ikke … etter at …»), skal unntaket stå på begge reglene: i hovedregelens
   `exc`, og unntaksregelen skal ha hovedregelens vilkår pluss unntaksvilkåret i `facts`. Da gjelder de to aldri i samme
   situasjon, eller unntaket er snevrere og går foran.
+- **Kontroller før du svarer:** for hver regel med noe i `exc`, finn regelen unntaket gjelder (også i samme setning:
+  «skal …, men skal likevel ikke … før …») og se at den har det samme i `exc`. For hver unntaksregel, se at den har
+  hovedregelens vilkår i `facts`.
+- **Ulike tilfeller med ulike tall** («gebyr på 9000 kroner for … ; for … er gebyret 5000 kroner») er ulike regler
+  med hvert sitt tilfelle i `facts`. Gi aldri to regler med samme part og handling ulike tall uten at tilfellene skiller dem.
+- **«kan bare … der/når/dersom X»** om en myndighet er det samme som «bare dersom»: `adgang` med X i `facts`.
 - **Typen.** Behold regelens type, med ett unntak: står det «skal ikke», «kan ikke», «må ikke» eller «er forbudt» om
   handlingen, er det `forbud` selv om regelen er merket `plikt` eller `adgang`, og står det «skal» uten nektelse, er
   det `plikt` selv om den er merket `forbud`. Oppgi typen du bruker i `norm`.
