@@ -11,7 +11,9 @@ clash between them is never seen. This step finds them:
 2. Candidates. Each phrase's --near nearest phrases whose cosine similarity is at least --min.
 3. Judge. The free model (prompts/samme.md) says for each candidate pair whether the two mean the same; when in doubt,
    no. Answers are checkpointed in out/formal/same.jsonl.
-4. Groups. Pairs judged the same are joined; each group's most frequent phrase is the name the rest are merged into.
+   Only phrases of at most MAX_WORDS words are compared.
+4. Groups. Pairs judged the same are joined; each group's most frequent phrase is the name, and a phrase is merged
+   into it only when that very pair was judged the same (no chains: a ~ b ~ c does not merge a into c).
    merges.jsonl has one row per merged phrase, with the pairs that joined it, so every merge can be read and reverted
    (delete the row, or set "to" to the phrase itself). gen_lean.py --merges writes the merges into Lean as data.
 """
@@ -21,6 +23,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import run  # noqa: E402
 
 KINDS = ("who", "action", "fact", "qty")
+MAX_WORDS = 6   # longer actions and facts are never merged: on the first ministry, the wrong merges were long phrases
 N_PAIRS = 60   # pairs per request
 run.SCHEMAS["samme"] = run.obj(par=run.arr(run.obj(id=run.S, same={"type": "boolean"}, reason=run.S)))
 run.SETTINGS["samme"] = (16_000, "low")
@@ -78,7 +81,7 @@ def groups(count, same_pairs):
             continue
         name = min(ps, key=lambda p: (-count[p], len(p), p))
         for p in ps:
-            if p != name:
+            if p != name and ((p, name) in same_pairs or (name, p) in same_pairs):
                 out[p] = (name, [x for x in same_pairs if p in x])
     return out
 
@@ -96,7 +99,7 @@ def main():
     by_kind = phrases(run.lines(a.formal))
     cands = []
     for k, count in by_kind.items():
-        names = sorted(count)
+        names = sorted(p for p in count if len(p.split()) <= MAX_WORDS)
         if len(names) < 2:
             continue
         vecs = model.encode([f"query: {n}" for n in names], normalize_embeddings=True).tolist()
@@ -139,6 +142,8 @@ def selftest():
     assert candidates(["a", "b", "c"], vecs, 1, 0.9) == [(0, 1)]
     g = groups({"kommunen": 5, "kommune": 1, "departementet": 2}, [("kommune", "kommunen")])
     assert g == {"kommune": ("kommunen", [("kommune", "kommunen")])}
+    chain = groups({"a": 3, "b": 2, "c": 1}, [("a", "b"), ("b", "c")])
+    assert chain == {"b": ("a", [("a", "b"), ("b", "c")])}   # c was never judged the same as a
     print("merge selftest: ok")
 
 

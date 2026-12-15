@@ -87,7 +87,8 @@ structure Sit where
 def Sit.val (s : Sit) (q : Nat) : Option Int := (s.qty.find? (·.1 == q)).map (·.2)
 
 /-- A rule in formal form. `id` is its position in the generated list, `at_` the node that states it, `basis` the acts
-its act is made under (its hjemmel, from the catalogue), `quote` its words (`rules.jsonl`). -/
+its act is made under (its hjemmel, from the catalogue), `cites` the paragrafs (act, §) its node or the nodes below it
+refer to (from `refs.jsonl`, references the resolver found in force), `quote` its words (`rules.jsonl`). -/
 structure DNorm where
   id : Nat
   at_ : Loc
@@ -99,6 +100,7 @@ structure DNorm where
   exc : List Nat := []
   qty : List (Nat × Span) := []
   basis : List String := []
+  cites : List (String × String) := []
   quote : String := ""
   deriving Repr, Inhabited
 
@@ -223,16 +225,22 @@ def date (r : DNorm) : String :=
 
 end DNorm
 
-/-- Why one rule prevails: lex superior, lex specialis, lex posterior. -/
+/-- Why one rule prevails: lex superior; the rule whose paragraf the other one refers to ("etter reglene i § 44",
+"jf. § 3-2"), which says how the other applies; lex specialis; lex posterior. -/
 inductive Why where
-  | superior | special | later
+  | superior | cited | special | later
   deriving DecidableEq, Repr, Inhabited
 
+/-- `a`'s node refers to `b`'s paragraf. -/
+def DNorm.refersTo (a b : DNorm) : Bool := a.cites.contains (b.at_.act, b.at_.para)
+
 /-- Which rule of a pair prevails (`first`: the first), and why. `none`: the rules of the law of conflicts leave it open
-(same level, neither narrower, same date). -/
+(same level, neither refers to the other, neither narrower, same date). -/
 def winner (a b : DNorm) : Option (Bool × Why) :=
   if a.level > b.level then some (true, .superior)
   else if b.level > a.level then some (false, .superior)
+  else if a.refersTo b && !b.refersTo a then some (false, .cited)
+  else if b.refersTo a && !a.refersTo b then some (true, .cited)
   else if a.narrower b && !b.narrower a then some (true, .special)
   else if b.narrower a && !a.narrower b then some (false, .special)
   else if decide (b.date < a.date) then some (true, .later)

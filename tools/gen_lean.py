@@ -417,7 +417,7 @@ def main():
         import deontic
         basis_of = deontic.basis_from_catalogue(rows([a.catalogue] if a.catalogue else []))
         merges = list(rows([a.merges] if a.merges else []))
-        drules, vocab = deontic.number(rows([a.formal]), merges, basis_of)
+        drules, vocab = deontic.number(rows([a.formal]), merges, basis_of, deontic.cites_of(refs))
         for r in drules:
             r["pi"] = place(r["row"]["act"], r["row"].get("para"), r["row"].get("path"), LIVE)[0]
         bks = deontic.buckets(drules)
@@ -443,7 +443,8 @@ def main():
                     used |= bs_
                     items.append(f"⟨{r['id']}, {l}, .{r['mod']}, {r['who']}, {r['act']}, {span(r['how'])}, {nats(r['facts'])}, "
                                  f"{nats(r['exc'])}, [{', '.join(f'({q}, {span(sp)})' for q, sp in r['qty'])}], "
-                                 f"[{', '.join(lit(x) for x in r['basis'])}], {lit((row.get('quote') or '')[:300])}⟩")
+                                 f"[{', '.join(lit(x) for x in r['basis'])}], "
+                                 f"[{', '.join(f'({lit(x)}, {lit(y)})' for x, y in r['cites'])}], {lit((row.get('quote') or '')[:300])}⟩")
                 lits.append(f"({key}, [{',\n    '.join(items)}])")
                 for f in deontic.findings(rs):
                     w = "none" if f[3] is None else f"some ({'true' if f[3][0] else 'false'}, .{f[3][1]})"

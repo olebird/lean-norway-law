@@ -277,7 +277,8 @@ writes the D layer (`NoLaw/Kernel/Deontic.lean` says what it proves); `--finding
 
 `same_para` says both rules are in one §, where a finding is almost always a rule and its exception read without it.
 `kind` is `clash` (no conduct obeys both, in a situation where both apply), `permits` (`a` allows what `b` forbids) or
-`twice`; `why` is `superior`, `special` or `later`, or null when neither rule prevails.
+`twice`; `why` is `superior`, `cited` (the other rule's node refers to this rule's §, `--refs`), `special` or `later`, or null
+when neither rule prevails.
 
 ## 10. Out of scope in v1
 

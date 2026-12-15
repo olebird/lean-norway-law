@@ -13,3 +13,5 @@
 {"act": "forskrift/2022-09-22-1630", "para": "§1-2", "path": "ledd-1", "norm": "forbud", "who": "føreren", "action": "bruke bilbelte", "qty": [{"q": "alder", "unit": "år", "hi": 12}], "quote": "", "test": "up to age 12: no age in both, no finding"}
 {"act": "forskrift/2025-06-24-1308", "para": "§2", "path": "ledd-1", "norm": "forbud", "who": "føreren", "action": "bruke bilbelte", "qty": [{"q": "alder", "unit": "år", "hi": 16}], "quote": "", "test": "up to age 16: clash at 15 and 16, the lov wins (superior), not made under it"}
 {"act": "lov/1988-05-06-22", "para": "§1", "path": "ledd-2", "norm": "plikt", "who": "eieren", "action": "male", "quote": "", "test": "a different action from every other row: no finding"}
+{"act": "lov/1988-05-06-22", "para": "§3", "path": "ledd-3", "norm": "forbud", "who": "arbeidsgiveren", "action": "permittere", "quote": "", "test": "a ban in § 3"}
+{"act": "lov/1988-05-06-22", "para": "§4", "path": "ledd-2", "norm": "adgang", "who": "arbeidsgiveren", "action": "permittere", "quote": "", "test": "may, in § 4, whose ledd 2 refers to § 3 (tests/lean/refs.jsonl): permits, § 3 prevails (cited)"}

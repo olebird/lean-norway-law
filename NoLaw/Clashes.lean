@@ -11,8 +11,8 @@ set_option maxRecDepth 100000
 theorem grouped : (NoLaw.D.D0.bs).ok = true := by decide +kernel
 
 /-- The party, action, fact and quantity behind each number. -/
-def whoNames : List String := ["eieren", "føreren", "kommunen", "søkeren"]
-def actNames : List String := ["bruke bilbelte", "bygge", "male", "melde fra", "rive", "svare [dager]"]
+def whoNames : List String := ["arbeidsgiveren", "eieren", "føreren", "kommunen", "søkeren"]
+def actNames : List String := ["bruke bilbelte", "bygge", "male", "melde fra", "permittere", "rive", "svare [dager]"]
 def factsNames : List String := ["dispensasjon er gitt", "fredet", "i strandsonen", "tiltaket er en brygge"]
 def qtyNames : List String := ["alder [år]"]
 

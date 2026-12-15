@@ -97,11 +97,19 @@ def date(r):
     return r["actid"][4 if r["actid"].startswith("lov/") else 10:][:10]
 
 
+def refers(a, b):
+    return (b["actid"], b.get("para", "")) in a.get("cites", [])
+
+
 def winner(a, b):
     if level(a) > level(b):
         return (True, "superior")
     if level(b) > level(a):
         return (False, "superior")
+    if refers(a, b) and not refers(b, a):
+        return (False, "cited")
+    if refers(b, a) and not refers(a, b):
+        return (True, "cited")
     if narrower(a, b) and not narrower(b, a):
         return (True, "special")
     if narrower(b, a) and not narrower(a, b):
@@ -166,7 +174,24 @@ def unit(u):
     return UNIT.get(u, (u, 1))
 
 
-def number(rows, merges=(), basis_of=None):
+def cites_of(refs):
+    """For each paragraf (act, para): each node's path and the paragrafs (act, para) its references in force point to."""
+    out = collections.defaultdict(lambda: collections.defaultdict(set))
+    for r in refs:
+        t, f = r.get("target") or {}, r.get("from") or {}
+        if r.get("outcome") == "ok" and t.get("act") and t.get("para") and f.get("para"):
+            out[(f["act"], f["para"])][f.get("path") or ""].add((t["act"], t["para"]))
+    return out
+
+
+def cites(by_para, act, para, path):
+    """What a rule on this node cites: its node and every node below it (the whole § for a rule on the §)."""
+    path = path or ""
+    return sorted({c for x, cs in by_para.get((act, para), {}).items()
+                   if not path or x == path or x.startswith(path + "/") for c in cs} - {(act, para)})
+
+
+def number(rows, merges=(), basis_of=None, refs_by_node=None):
     """Rows of formal.jsonl to rules with numbered parties, actions, facts and quantities. A phrase is mapped through
     `merges` ({"kind", "from", "to"}) first; an action and a quantity carry their unit in their name, so spans in
     different units are never compared. Returns the rules (without id and place) and the vocabulary."""
@@ -185,7 +210,9 @@ def number(rows, merges=(), basis_of=None):
                     "act": canon("action", r["action"]) + (f" [{hu}]" if hu and r.get("how") else ""),
                     "how": span(r.get("how"), hf), "facts": [canon("fact", f) for f in r.get("facts") or []],
                     "exc": [canon("fact", f) for f in r.get("exc") or []], "qty": qty,
-                    "actid": r["act"], "basis": sorted(set((basis_of or {}).get(r["act"], [])) | set(r.get("basis") or []))})
+                    "actid": r["act"], "para": r.get("para") or "",
+                    "cites": cites(refs_by_node, r["act"], r.get("para") or "", r.get("path")) if refs_by_node else [],
+                    "basis": sorted(set((basis_of or {}).get(r["act"], [])) | set(r.get("basis") or []))})
     vocab = {"who": sorted({r["who"] for r in out}), "act": sorted({r["act"] for r in out}),
              "facts": sorted({f for r in out for f in r["facts"] + r["exc"]}),
              "qty": sorted({q for r in out for q, _ in r["qty"]})}
@@ -231,6 +258,11 @@ def selftest():
     g = classify(must(mod="mustNot"), must(mod="may", facts=[3]))
     assert g[2] == "permits" and g[0]["mod"] == "may" and g[3] == (True, "special")
     assert classify(must(), must())[2] == "twice" and classify(must(), must(who=1)) is None
+    c = classify(must(mod="mustNot", para="§1", cites=[("lov/2008-06-27-71", "§2")]), must(para="§2"))
+    assert c[3] == (False, "cited")
+    by = cites_of([{"outcome": "ok", "from": {"act": "lov/1", "para": "§1", "path": p}, "target": {"act": "lov/1", "para": t}}
+                   for p, t in (("ledd-2/nr-1", "§5"), ("ledd-3", "§6"), ("ledd-2", "§1"))])
+    assert cites(by, "lov/1", "§1", "ledd-2") == [("lov/1", "§5")] and len(cites(by, "lov/1", "§1", "")) == 2
     assert classify(must(), must(mod="mustNot"))[5] and not classify(must(), must(mod="mustNot", pi=1))[5]
     rs, v = number([{"act": "lov/1", "norm": "plikt", "who": "Kommunen", "action": "svare", "how": {"hi": 3, "unit": "uker"}},
                     {"act": "lov/1", "norm": "plikt", "who": "kommunestyret", "action": "svare", "how": {"hi": 21, "unit": "dager"}}],

@@ -11,21 +11,23 @@ open NoLaw
 
 /-- Rules in formal form, grouped by party and action (`DNorm.key`), in rising key order. -/
 noncomputable def bs : Buckets := [
-  (2, [⟨0, ⟨NoLaw.S.lov_1988.cat, 0, "lov/1988-05-06-22", some 0, "§1", "ledd-2", some 2⟩, .must, 0, 2, ⟨none, none⟩, [], [], [], [], ""⟩]),
-  (3, [⟨1, ⟨NoLaw.S.lov_1988.cat, 0, "lov/1988-05-06-22", some 2, "§3", "ledd-1", some 0⟩, .must, 0, 3, ⟨none, none⟩, [], [], [], [], ""⟩,
-    ⟨2, ⟨NoLaw.S.forskrift_2014.cat, 0, "forskrift/2014-07-01-1019", some 1, "§2", "ledd-1", some 0⟩, .mustNot, 0, 3, ⟨none, none⟩, [], [], [], ["lov/1988-05-06-22"], ""⟩,
-    ⟨3, ⟨NoLaw.S.forskrift_2022.cat, 0, "forskrift/2022-09-22-1630", some 2, "§2-1", "ledd-1", some 0⟩, .must, 0, 3, ⟨none, none⟩, [], [], [], [], ""⟩]),
-  (4, [⟨4, ⟨NoLaw.S.lov_1988.cat, 0, "lov/1988-05-06-22", some 1, "§2", "ledd-1", some 0⟩, .mustNot, 0, 4, ⟨none, none⟩, [1], [], [], [], ""⟩,
-    ⟨5, ⟨NoLaw.S.forskrift_2014.cat, 0, "forskrift/2014-07-01-1019", some 3, "§4", "ledd-1", some 0⟩, .must, 0, 4, ⟨none, none⟩, [], [1], [], [], ""⟩]),
-  (1000000, [⟨6, ⟨NoLaw.S.lov_2025.cat, 0, "lov/2025-05-27-18", some 1, "§2", "ledd-1", some 0⟩, .must, 1, 0, ⟨none, none⟩, [], [], [(0, ⟨some 15, none⟩)], [], ""⟩,
-    ⟨7, ⟨NoLaw.S.forskrift_2022.cat, 0, "forskrift/2022-09-22-1630", some 1, "§1-2", "ledd-1", some 0⟩, .mustNot, 1, 0, ⟨none, none⟩, [], [], [(0, ⟨none, some 12⟩)], [], ""⟩,
-    ⟨8, ⟨NoLaw.S.forskrift_2025.cat, 0, "forskrift/2025-06-24-1308", some 1, "§2", "ledd-1", some 0⟩, .mustNot, 1, 0, ⟨none, none⟩, [], [], [(0, ⟨none, some 16⟩)], [], ""⟩]),
-  (2000005, [⟨9, ⟨NoLaw.S.lov_1988.cat, 0, "lov/1988-05-06-22", some 0, "§1", "ledd-1", some 0⟩, .must, 2, 5, ⟨none, some 21⟩, [], [], [], [], ""⟩,
-    ⟨10, ⟨NoLaw.S.lov_2025.cat, 0, "lov/2025-05-27-18", some 0, "§1", "ledd-1", some 0⟩, .must, 2, 5, ⟨some 28, none⟩, [], [], [], [], ""⟩,
-    ⟨11, ⟨NoLaw.S.lov_2025.cat, 0, "lov/2025-05-27-18", some 0, "§1", "ledd-2", some 1⟩, .must, 2, 5, ⟨none, some 42⟩, [], [], [], [], ""⟩]),
-  (3000001, [⟨12, ⟨NoLaw.S.forskrift_2014.cat, 0, "forskrift/2014-07-01-1019", some 2, "§3", "ledd-1", some 0⟩, .mustNot, 3, 1, ⟨none, none⟩, [2], [], [], [], ""⟩,
-    ⟨13, ⟨NoLaw.S.forskrift_2022.cat, 0, "forskrift/2022-09-22-1630", some 0, "§1-1", "ledd-1", some 0⟩, .may, 3, 1, ⟨none, none⟩, [2, 3], [], [], [], ""⟩,
-    ⟨14, ⟨NoLaw.S.forskrift_2014.cat, 0, "forskrift/2014-07-01-1019", some 2, "§3", "ledd-2", some 1⟩, .must, 3, 1, ⟨none, none⟩, [2], [0], [], [], ""⟩])]
+  (4, [⟨0, ⟨NoLaw.S.lov_1988.cat, 0, "lov/1988-05-06-22", some 2, "§3", "ledd-3", some 2⟩, .mustNot, 0, 4, ⟨none, none⟩, [], [], [], [], [], ""⟩,
+    ⟨1, ⟨NoLaw.S.lov_1988.cat, 0, "lov/1988-05-06-22", some 5, "§4", "ledd-2", some 2⟩, .may, 0, 4, ⟨none, none⟩, [], [], [], [], [("lov/1988-05-06-22", "§3")], ""⟩]),
+  (1000002, [⟨2, ⟨NoLaw.S.lov_1988.cat, 0, "lov/1988-05-06-22", some 0, "§1", "ledd-2", some 2⟩, .must, 1, 2, ⟨none, none⟩, [], [], [], [], [], ""⟩]),
+  (1000003, [⟨3, ⟨NoLaw.S.lov_1988.cat, 0, "lov/1988-05-06-22", some 2, "§3", "ledd-1", some 0⟩, .must, 1, 3, ⟨none, none⟩, [], [], [], [], [], ""⟩,
+    ⟨4, ⟨NoLaw.S.forskrift_2014.cat, 0, "forskrift/2014-07-01-1019", some 1, "§2", "ledd-1", some 0⟩, .mustNot, 1, 3, ⟨none, none⟩, [], [], [], ["lov/1988-05-06-22"], [], ""⟩,
+    ⟨5, ⟨NoLaw.S.forskrift_2022.cat, 0, "forskrift/2022-09-22-1630", some 2, "§2-1", "ledd-1", some 0⟩, .must, 1, 3, ⟨none, none⟩, [], [], [], [], [], ""⟩]),
+  (1000005, [⟨6, ⟨NoLaw.S.lov_1988.cat, 0, "lov/1988-05-06-22", some 1, "§2", "ledd-1", some 0⟩, .mustNot, 1, 5, ⟨none, none⟩, [1], [], [], [], [], ""⟩,
+    ⟨7, ⟨NoLaw.S.forskrift_2014.cat, 0, "forskrift/2014-07-01-1019", some 3, "§4", "ledd-1", some 0⟩, .must, 1, 5, ⟨none, none⟩, [], [1], [], [], [], ""⟩]),
+  (2000000, [⟨8, ⟨NoLaw.S.lov_2025.cat, 0, "lov/2025-05-27-18", some 1, "§2", "ledd-1", some 0⟩, .must, 2, 0, ⟨none, none⟩, [], [], [(0, ⟨some 15, none⟩)], [], [("lov/2025-05-27-18", "§1")], ""⟩,
+    ⟨9, ⟨NoLaw.S.forskrift_2022.cat, 0, "forskrift/2022-09-22-1630", some 1, "§1-2", "ledd-1", some 0⟩, .mustNot, 2, 0, ⟨none, none⟩, [], [], [(0, ⟨none, some 12⟩)], [], [], ""⟩,
+    ⟨10, ⟨NoLaw.S.forskrift_2025.cat, 0, "forskrift/2025-06-24-1308", some 1, "§2", "ledd-1", some 0⟩, .mustNot, 2, 0, ⟨none, none⟩, [], [], [(0, ⟨none, some 16⟩)], [], [], ""⟩]),
+  (3000006, [⟨11, ⟨NoLaw.S.lov_1988.cat, 0, "lov/1988-05-06-22", some 0, "§1", "ledd-1", some 0⟩, .must, 3, 6, ⟨none, some 21⟩, [], [], [], [], [], ""⟩,
+    ⟨12, ⟨NoLaw.S.lov_2025.cat, 0, "lov/2025-05-27-18", some 0, "§1", "ledd-1", some 0⟩, .must, 3, 6, ⟨some 28, none⟩, [], [], [], [], [], ""⟩,
+    ⟨13, ⟨NoLaw.S.lov_2025.cat, 0, "lov/2025-05-27-18", some 0, "§1", "ledd-2", some 1⟩, .must, 3, 6, ⟨none, some 42⟩, [], [], [], [], [], ""⟩]),
+  (4000001, [⟨14, ⟨NoLaw.S.forskrift_2014.cat, 0, "forskrift/2014-07-01-1019", some 2, "§3", "ledd-1", some 0⟩, .mustNot, 4, 1, ⟨none, none⟩, [2], [], [], [], [], ""⟩,
+    ⟨15, ⟨NoLaw.S.forskrift_2022.cat, 0, "forskrift/2022-09-22-1630", some 0, "§1-1", "ledd-1", some 0⟩, .may, 4, 1, ⟨none, none⟩, [2, 3], [], [], [], [("lov/2099-12-31-1", "§2")], ""⟩,
+    ⟨16, ⟨NoLaw.S.forskrift_2014.cat, 0, "forskrift/2014-07-01-1019", some 2, "§3", "ledd-2", some 1⟩, .must, 4, 1, ⟨none, none⟩, [2], [0], [], [], [], ""⟩])]
 
 /-- Every rule sits on a node that exists. -/
 theorem placed : bs.all (·.2.all (·.at_.valid)) = true := by decide +kernel
@@ -35,6 +37,6 @@ theorem grouped : bs.ok = true := by decide +kernel
 
 /-- What Lean finds between the rules of each group: every pair is classified (`findings`), and each finding
 holds (`findings_ok`, `DNorm.clash_sound`). -/
-theorem report : (findings bs).map Finding.brief = [⟨1, 2, .clash, some (true, .superior), true, false⟩, ⟨1, 3, .twice, none, false, false⟩, ⟨2, 3, .clash, some (false, .later), false, false⟩, ⟨6, 8, .clash, some (true, .superior), false, false⟩, ⟨9, 10, .clash, some (false, .later), false, false⟩, ⟨13, 12, .permits, some (true, .special), false, false⟩, ⟨12, 14, .clash, some (false, .special), false, true⟩] := by decide +kernel
+theorem report : (findings bs).map Finding.brief = [⟨1, 0, .permits, some (false, .cited), false, false⟩, ⟨3, 4, .clash, some (true, .superior), true, false⟩, ⟨3, 5, .twice, none, false, false⟩, ⟨4, 5, .clash, some (false, .later), false, false⟩, ⟨8, 10, .clash, some (true, .superior), false, false⟩, ⟨11, 12, .clash, some (false, .later), false, false⟩, ⟨15, 14, .permits, some (true, .special), false, false⟩, ⟨14, 16, .clash, some (false, .special), false, true⟩] := by decide +kernel
 
 end NoLaw.D.D0
