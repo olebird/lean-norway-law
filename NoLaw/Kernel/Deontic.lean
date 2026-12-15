@@ -225,8 +225,9 @@ def date (r : DNorm) : String :=
 
 end DNorm
 
-/-- Why one rule prevails: lex superior; the rule whose paragraf the other one refers to ("etter reglene i § 44",
-"jf. § 3-2"), which says how the other applies; lex specialis; lex posterior. -/
+/-- Why one rule prevails: lex superior; a reference between the two (`cited`: when one rule's node refers to the
+other's paragraf, the ban prevails if exactly one rule is a ban, since "kan … etter reglene i § 44" defers to § 44 and
+"det ytes ikke … etter § 8-51" excepts from § 8-51; otherwise the rule referred to); lex specialis; lex posterior. -/
 inductive Why where
   | superior | cited | special | later
   deriving DecidableEq, Repr, Inhabited
@@ -239,6 +240,8 @@ def DNorm.refersTo (a b : DNorm) : Bool := a.cites.contains (b.at_.act, b.at_.pa
 def winner (a b : DNorm) : Option (Bool × Why) :=
   if a.level > b.level then some (true, .superior)
   else if b.level > a.level then some (false, .superior)
+  else if (a.refersTo b || b.refersTo a) && a.mod == .mustNot && b.mod != .mustNot then some (true, .cited)
+  else if (a.refersTo b || b.refersTo a) && b.mod == .mustNot && a.mod != .mustNot then some (false, .cited)
   else if a.refersTo b && !b.refersTo a then some (false, .cited)
   else if b.refersTo a && !a.refersTo b then some (true, .cited)
   else if a.narrower b && !b.narrower a then some (true, .special)

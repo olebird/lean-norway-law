@@ -15,3 +15,5 @@
 {"act": "lov/1988-05-06-22", "para": "§1", "path": "ledd-2", "norm": "plikt", "who": "eieren", "action": "male", "quote": "", "test": "a different action from every other row: no finding"}
 {"act": "lov/1988-05-06-22", "para": "§3", "path": "ledd-3", "norm": "forbud", "who": "arbeidsgiveren", "action": "permittere", "quote": "", "test": "a ban in § 3"}
 {"act": "lov/1988-05-06-22", "para": "§4", "path": "ledd-2", "norm": "adgang", "who": "arbeidsgiveren", "action": "permittere", "quote": "", "test": "may, in § 4, whose ledd 2 refers to § 3 (tests/lean/refs.jsonl): permits, § 3 prevails (cited)"}
+{"act": "lov/1988-05-06-22", "para": "§3", "path": "ledd-1", "norm": "rettighet", "who": "arbeidstakeren", "action": "få lønn", "quote": "", "test": "a right in § 3"}
+{"act": "lov/1988-05-06-22", "para": "§4", "path": "ledd-2", "norm": "forbud", "who": "arbeidstakeren", "action": "få lønn", "quote": "", "test": "a ban in § 4, which refers to § 3: an exclusion, the ban prevails (cited)"}

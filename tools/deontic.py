@@ -106,6 +106,11 @@ def winner(a, b):
         return (True, "superior")
     if level(b) > level(a):
         return (False, "superior")
+    linked = refers(a, b) or refers(b, a)
+    if linked and a["mod"] == "mustNot" and b["mod"] != "mustNot":
+        return (True, "cited")
+    if linked and b["mod"] == "mustNot" and a["mod"] != "mustNot":
+        return (False, "cited")
     if refers(a, b) and not refers(b, a):
         return (False, "cited")
     if refers(b, a) and not refers(a, b):
@@ -259,7 +264,9 @@ def selftest():
     assert g[2] == "permits" and g[0]["mod"] == "may" and g[3] == (True, "special")
     assert classify(must(), must())[2] == "twice" and classify(must(), must(who=1)) is None
     c = classify(must(mod="mustNot", para="§1", cites=[("lov/2008-06-27-71", "§2")]), must(para="§2"))
-    assert c[3] == (False, "cited")
+    assert c[3] == (True, "cited")   # the ban refers to the duty: it is an exception and prevails
+    c = classify(must(para="§1", cites=[("lov/2008-06-27-71", "§2")]), must(para="§2", mod="mustNot"))
+    assert c[3] == (False, "cited")   # the duty refers to the ban: the ban prevails
     by = cites_of([{"outcome": "ok", "from": {"act": "lov/1", "para": "§1", "path": p}, "target": {"act": "lov/1", "para": t}}
                    for p, t in (("ledd-2/nr-1", "§5"), ("ledd-3", "§6"), ("ledd-2", "§1"))])
     assert cites(by, "lov/1", "§1", "ledd-2") == [("lov/1", "§5")] and len(cites(by, "lov/1", "§1", "")) == 2

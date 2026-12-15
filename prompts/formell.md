@@ -51,6 +51,8 @@ For hver regel:
 - **Ulike tilfeller med ulike tall** («gebyr på 9000 kroner for … ; for … er gebyret 5000 kroner») er ulike regler
   med hvert sitt tilfelle i `facts`. Gi aldri to regler med samme part og handling ulike tall uten at tilfellene skiller dem.
 - **«kan bare … der/når/dersom X»** om en myndighet er det samme som «bare dersom»: `adgang` med X i `facts`.
+- **«Det er et vilkår for rett til X at Y»** sier hva som må til, ikke at noen har rett: hopp over regelen (vilkåret
+  hører til regelen som gir retten). Det samme gjelder «X ytes bare dersom Y» uten noen annen regel om at X ytes.
 - **«bør»** er en anbefaling, ikke en plikt: hopp over regelen.
 - **Tak og grenser.** «skal bare betales så langt …», «høyst», «ikke mer enn» setter en grense i `how` (`hi`), ikke en
   plikt til å betale. Under et `forbud` gjelder `how` det som er forbudt: «ikke mindre enn 50 prosent» som forbud er
