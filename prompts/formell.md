@@ -51,6 +51,15 @@ For hver regel:
 - **Ulike tilfeller med ulike tall** («gebyr på 9000 kroner for … ; for … er gebyret 5000 kroner») er ulike regler
   med hvert sitt tilfelle i `facts`. Gi aldri to regler med samme part og handling ulike tall uten at tilfellene skiller dem.
 - **«kan bare … der/når/dersom X»** om en myndighet er det samme som «bare dersom»: `adgang` med X i `facts`.
+- **«bør»** er en anbefaling, ikke en plikt: hopp over regelen.
+- **Tak og grenser.** «skal bare betales så langt …», «høyst», «ikke mer enn» setter en grense i `how` (`hi`), ikke en
+  plikt til å betale. Under et `forbud` gjelder `how` det som er forbudt: «ikke mindre enn 50 prosent» som forbud er
+  `{"lo": null, "hi": 49}`, ikke `lo: 50`. «minst én gang i året» er en hyppighet i `how` (`lo: 1`, `unit: "ganger per år"`).
+- **Alternativer.** Er vilkårene alternativer («a, b eller c», «eller»), kan de ikke alle stå i `facts`, for `facts`
+  betyr at alle må gjelde. Skriv bare det felles vilkåret, og la alternativene stå ute.
+- **Frister** («senest 22. februar året etter», «innen tre uker») hører i `how`, ikke i `facts`, når de gjelder når
+  handlingen skal gjøres. En fast dato uten tall i dager kan stå ute.
+- **Regler om fristberegning, saksbehandling i retten eller hvordan noe regnes** er ikke plikter for en part: hopp over.
 - **Typen.** Behold regelens type, med ett unntak: står det «skal ikke», «kan ikke», «må ikke» eller «er forbudt» om
   handlingen, er det `forbud` selv om regelen er merket `plikt` eller `adgang`, og står det «skal» uten nektelse, er
   det `plikt` selv om den er merket `forbud`. Oppgi typen du bruker i `norm`.
