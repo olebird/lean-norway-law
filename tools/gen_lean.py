@@ -467,9 +467,9 @@ def main():
             "/-- All groups together: one party and action never sits in two groups (`Buckets.same_bucket`). -/",
             "theorem grouped : (" + " ++ ".join(f"{m}.bs" for m in mods) + ").ok = true := by decide +kernel", "",
             "/-- The party, action, fact and quantity behind each number. -/",
-            *[f"def {k}Names : List String := [{', '.join(lit(x) for x in v)}]" for k, v in vocab.items()], "",
+            *[f"set_option maxRecDepth 100000 in\ndef {k}Names : List String := [{', '.join(lit(x) for x in v)}]" for k, v in vocab.items()], "",
             "/-- The phrases merged into another (kind, phrase, the name it goes under): data, not proved (SCHEMA.md 9). -/",
-            "def merged : List (String × String × String) := [" +
+            "set_option maxRecDepth 100000 in\ndef merged : List (String × String × String) := [" +
             ", ".join(f"({lit(m['kind'])}, {lit(m['from'])}, {lit(m['to'])})" for m in merges) + "]",
             "", f"end {R}.D"] if mods else []))
         if a.findings:
