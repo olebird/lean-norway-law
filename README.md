@@ -1,12 +1,12 @@
 # lean-norway-law
 
-This project takes Norwegian law in force (lover and sentrale forskrifter) from Lovdata's open data and writes it in
+This project takes Norwegian law in force (lover and sentrale forskrifter) from the official open data of Norwegian law and writes it in
 Lean 4, a programming language with a proof checker. Python tools read every act, find the references in it, and
 look each one up. Where a reference points at nothing, the tools list an issue. Lean's kernel, a small program that
 checks every proof, then checks 181,775 references and 5,200 of the issues against the data. It is an independent
-open-source project, not made by Lovdata.
+open-source project.
 
-The numbers below are as of 12 December 2026, from Lovdata's open data fetched on 8 December 2026: 5,933 documents
+The numbers below are as of 12 December 2026, from the open data fetched on 8 December 2026: 5,933 documents
 with 95,788 paragrafs (§§) ([REPORT.md](REPORT.md)).
 
 ## What it found
@@ -20,8 +20,8 @@ error that needs fixing.
 | `medium` | 520 | A reference to a §, ledd (subsection) or list item that the tools cannot find in the cited act. This is the kind of error that needs fixing. It needs reading: many are the tools' misreading. |
 | `low` | 12,544 | Unlikely to be an error that needs fixing. Among them are 2,546 hjemmel issues and 579 references to a repealed provision. |
 
-**What Lovdata said.** On 8 December 2026 the project sent Lovdata 36 issues. Lovdata replied on 10 December and
-confirmed that these reference errors are real. Lovdata also said that two kinds need no fix:
+**What the publisher said.** On 8 December 2026 the project sent the publisher of the data 36 issues. The publisher
+replied on 10 December and confirmed that these reference errors are real. It also said that two kinds need no fix:
 
 - A reference to a repealed provision does not have to be fixed.
 - The hjemmel field (the legal basis a forskrift is made under) keeps the hjemmel from when the act was made, plus any
@@ -36,7 +36,7 @@ section 6). The CSV calls it "a law that is not in force". An issue is also low 
 on purpose, such as transition and commencement text. [SCHEMA.md](SCHEMA.md) section 7 has the full list.
 
 **How many are real (AI-checked).** No person has checked these figures. Claude agents read random samples against
-Lovdata's XML ([results/precision.md](results/precision.md), verdicts in [results/checks/](results/checks/)):
+the source XML ([results/precision.md](results/precision.md), verdicts in [results/checks/](results/checks/)):
 
 - Medium kind (a cited §, ledd or item missing): 17 of 52 real, about a third (95% range 22–46%).
 - Hjemmel and repealed issues together: 39 of 48 true, 81% (95% range 68–90%).
@@ -47,7 +47,7 @@ On 9 December a free AI model read all 603 medium issues of that day twice, with
 of the 520 medium issues now, 194 are confirmed, 55 split, 266 rejected and 5 not read yet. On issues Claude had checked, 15 of 16 confirmed ones were real. That
 test set has more real issues than the medium list as a whole, so on the whole list expect roughly 8 to 9 of 10
 confirmed issues to be real. Requiring both readings also misses about a third of the real ones (9 of 24). 7 of the
-36 issues sent to Lovdata are medium, and the model confirmed all 7.
+36 issues sent to the publisher are medium, and the model confirmed all 7.
 
 ## Reading `results/mechanical.csv`
 
@@ -58,13 +58,13 @@ One row per issue. High first, then medium, then low.
 | `id` | The issue's id. It stays the same from run to run ([SCHEMA.md](SCHEMA.md), section 7). |
 | `issue` | The kind of issue in plain words, such as "Refers to a § that does not exist". |
 | `confidence` | `high`, `medium` or `low`, as above ([SCHEMA.md](SCHEMA.md), section 7). |
-| `act` | Lovdata's id for the act the issue is in, such as `forskrift/1983-10-20-1580`. |
+| `act` | The official id for the act the issue is in, such as `forskrift/1983-10-20-1580`. |
 | `act_title` | That act's title. |
 | `where` | The § and the place in it, such as `§8 ledd-4`. Blank when the words sit outside any §. |
 | `quote` | The exact words the issue rests on. |
 | `points_to` | What the words were read as: act, chapter, § and place, such as `forskrift/1983-10-20-1580 §10 ledd-6`. |
 | `found` | What the tools found there: `missingPara` (no such §), `missingSub` (no such ledd or item), `repealed`, `notInCorpus` and others ([SCHEMA.md](SCHEMA.md), section 6). Blank for numbering issues. |
-| `lovdata` | A link to the act on lovdata.no, at the § where the issue is. It links to the citing text, not the target. |
+| `lovdata` | A link to the act's official web page, at the § where the issue is. It links to the citing text, not the target. |
 | `note` | Why the issue has its confidence, or what was found. |
 
 To see only the issues most likely to need fixing, open the file in a spreadsheet and filter `confidence` on `high`
@@ -122,7 +122,7 @@ What it does not show:
   reading and wrong about the law.
 - **That the structure is complete.** It does not hold paragraphs inside a list item, rows of a table, chapters or
   annexes.
-- **That an issue needs fixing.** That is a legal judgement, as Lovdata's answer on hjemmel shows.
+- **That an issue needs fixing.** That is a legal judgement, as the publisher's answer on hjemmel shows.
 
 So "proved" does not mean "a real error". The 5,200 proved issues include 4,098 references to a § or ledd that is not
 there, and AI checks found that kind real about a third of the time. That is why the medium issues get a second check
@@ -130,16 +130,16 @@ by AI reading.
 
 ## How it works
 
-1. **Fetch.** [tools/fetch_corpus.sh](tools/fetch_corpus.sh) downloads Lovdata's open data: laws and central
+1. **Fetch.** [tools/fetch_corpus.sh](tools/fetch_corpus.sh) downloads the open data: laws and central
    regulations in force.
 2. **Structure.** [tools/parse_lovdata.py](tools/parse_lovdata.py) reads each act's XML into rows: §§, ledd and list
    items, each in force, repealed or not yet in force.
-3. **References.** [tools/refs_no.py](tools/refs_no.py) finds the references: Lovdata's links, plain text such as
+3. **References.** [tools/refs_no.py](tools/refs_no.py) finds the references: the links in the markup, plain text such as
    "§ 3 første ledd", and the hjemmel header.
 4. **Resolve and check.** [tools/resolve.py](tools/resolve.py) looks up each reference in the structure, checks the
    numbering, and writes [results/mechanical.csv](results/mechanical.csv) with a confidence for each issue.
    [tools/ages.py](tools/ages.py) adds [results/ages.csv](results/ages.csv): since when the § around each issue has
-   stood unchanged, from Lovdata's change notes.
+   stood unchanged, from the change notes in the data.
 5. **Lean.** [tools/gen_lean.py](tools/gen_lean.py) writes the structure, references and issues as Lean, and
    [tools/build_corpus.sh](tools/build_corpus.sh) builds them. The kernel in [NoLaw/Kernel/](NoLaw/Kernel/) checks
    each one.
@@ -148,22 +148,22 @@ by AI reading.
 7. **Rules.** A free model reads every § and writes its rules;
    [tools/export_rules.py](tools/export_rules.py) writes [results/rules.jsonl.gz](results/rules.jsonl.gz), and
    `gen_lean.py --rules` puts them in Lean.
-8. **AI checks of the list.** Claude agents read random samples against Lovdata's XML. The results are in
+8. **AI checks of the list.** Claude agents read random samples against the source XML. The results are in
    [results/precision.md](results/precision.md).
 
 More detail:
 
 - [PLAN.md](PLAN.md): how the work is organised.
 - [SCHEMA.md](SCHEMA.md): the data formats the tools share.
-- [REPORT.md](REPORT.md): corpus numbers, what Lovdata's markup gives, and the whole corpus in Lean.
+- [REPORT.md](REPORT.md): corpus numbers, what the source markup gives, and the whole corpus in Lean.
 - [fixtures/](fixtures/): seven documents with their expected structure.
-- `data/titles.jsonl`: short titles and abbreviations mapped to Lovdata ids.
+- `data/titles.jsonl`: short titles and abbreviations mapped to official act ids.
 - [CONTRIBUTING.md](CONTRIBUTING.md): how to run the checks and send changes.
 
 ## Run
 
 ```sh
-tools/fetch_corpus.sh                       # Lovdata open data into corpus/ (not committed)
+tools/fetch_corpus.sh                       # open data into corpus/ (not committed)
 python3 tools/measure_corpus.py             # corpus counts
 python3 tools/build_titles.py > data/titles.jsonl
 python3 tools/check_fixtures.py             # fixtures match SCHEMA.md
@@ -179,10 +179,12 @@ sh tools/build_corpus.sh                    # the kernel checks every reference 
 
 ## Licence and sources
 
-The code and the schema are CC0 1.0 (see `LICENSE`). Lovdata's data in `fixtures/xml/`, `data/titles.jsonl` and the
-quotes in `results/` is not covered by `LICENSE`. The legal texts come from Lovdata's open data under the
-[Norwegian Licence for Open Government Data (NLOD) 2.0](https://data.norge.no/nlod/no/2.0), source: Lovdata. Laws and
-regulations themselves are not protected by copyright (åndsverkloven § 14).
+The code and the schema are CC0 1.0 (see `LICENSE`). The source data in `fixtures/xml/`, `data/titles.jsonl` and the
+quotes in `results/` is not covered by `LICENSE`. Laws and regulations themselves are not protected by copyright
+(åndsverkloven § 14). This project has changed the data's form (parsed, restructured and written as Lean).
+
+Contains data under the [Norwegian Licence for Open Government Data (NLOD) 2.0](https://data.norge.no/nlod/no/2.0)
+made available by Lovdata ([source](https://api.lovdata.no/)).
 
 The Lean kernel in `NoLaw/Kernel/` is forked from
 [lexifina/lean-romania-law](https://github.com/lexifina/lean-romania-law) (CC0).
