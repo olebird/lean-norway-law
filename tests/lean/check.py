@@ -7,7 +7,7 @@
    rows in this folder:
        python3 tools/gen_lean.py --structure fixtures/expected/*.structure.jsonl tests/lean/structure.jsonl \
            --catalogue tests/lean/catalogue.jsonl --refs tests/lean/refs.jsonl --faults tests/lean/faults.jsonl \
-           --rules tests/lean/rules.jsonl
+           --rules tests/lean/rules.jsonl --formal tests/lean/formal.jsonl --merges tests/lean/merges.jsonl
 2. NoLaw/ has no `sorry`, no `native_decide` and no axiom declaration, and `#print axioms` on every theorem shows only
    Lean's standard axioms (propext, Quot.sound, Classical.choice).
 3. Mutants: each changes one input row (or one line of the generated Lean). It is generated into a scratch folder,
@@ -23,6 +23,8 @@ kapittel row); and a second made-up act, lov/2099-12-31-2, with a § in force. `
 valutalova, which drops its repealed paragrafs, and a made-up row saying lov/2099-12-31-2 is not in force yet. In `refs.jsonl` the field `test` says which rows are real references
 read from the fixtures and which are made up. `faults.jsonl` and `rules.jsonl` are made up (`test` says what each rule
 row checks); the mutants are generated with parts of 3 nodes, so a paragraf's rule coverage comes in parts.
+`formal.jsonl` and `merges.jsonl` are made-up rules in formal form for Plan K (SCHEMA.md 9), with a clash of each kind,
+a permission against a ban, the same rule twice, and pairs that must not be found (`test` says which).
 """
 import copy, json, re, subprocess, sys, tempfile
 from pathlib import Path
@@ -33,7 +35,8 @@ STRUCTURE = sorted(str(p) for p in (ROOT / "fixtures/expected").glob("*.structur
     str(HERE / "structure.jsonl")]
 SCRATCH = ROOT / ".lake"   # beside the build, not on the system disk
 CANON = ["--structure", *STRUCTURE, "--catalogue", str(HERE / "catalogue.jsonl"), "--refs", str(HERE / "refs.jsonl"),
-         "--faults", str(HERE / "faults.jsonl"), "--rules", str(HERE / "rules.jsonl")]
+         "--faults", str(HERE / "faults.jsonl"), "--rules", str(HERE / "rules.jsonl"),
+         "--formal", str(HERE / "formal.jsonl"), "--merges", str(HERE / "merges.jsonl")]
 TIMEOUT = 300
 STD_AXIOMS = {"propext", "Quot.sound", "Classical.choice"}
 P, SF, DORA, AMD, A = "lov/1988-05-06-22", "forskrift/2014-07-01-1019", "lov/2025-05-27-18", "lov/2010-12-17-84", "lov/2099-12-31-1"
@@ -77,14 +80,17 @@ def gen(args, out):
                    capture_output=True)
 
 
-def generate(struct, cat, refs, faults, tmp, rules=None):
+def generate(struct, cat, refs, faults, tmp, rules=None, formal=None):
     """Generate from the given rows into a fresh scratch folder; return the modules assembled into one file."""
     d = Path(tempfile.mkdtemp(dir=tmp))
+    extra = ["--formal", str(d / "d.jsonl"), "--merges", str(HERE / "merges.jsonl")] if formal is not None else []
+    if formal is not None:
+        (d / "d.jsonl").write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in formal), encoding="utf-8")
     gen(dump(d, {"s.jsonl": struct, "c.jsonl": cat, "r.jsonl": refs, "f.jsonl": faults,
-                 "n.jsonl": N0 if rules is None else rules}) + ["--part-nodes", "3"], d)
+                 "n.jsonl": N0 if rules is None else rules}) + ["--part-nodes", "3"] + extra, d)
     nl = d / "NoLaw"
     files = [p for p in lean_files(nl / "S") if p.parent != nl / "S"] + [p for p in lean_files(nl / "S") if p.parent == nl / "S"]
-    files += lean_files(nl / "R") + lean_files(nl / "F") + lean_files(nl / "N")
+    files += lean_files(nl / "R") + lean_files(nl / "F") + lean_files(nl / "N") + lean_files(nl / "D")
     return "import NoLaw.Kernel\n" + "\n".join(re.sub(r"^import .*$", "", p.read_text(encoding="utf-8"), flags=re.M) for p in files)
 
 
@@ -213,6 +219,30 @@ def main():
             mutant, k = re.subn(a, b, rules, count=1)
             ok, _, err = lean(head + "namespace NoLaw.N.N0" + mutant, tmp)
             report(name, k == 1 and not ok and "error" in err, what, err)
+        # Plan K: the formal rules. The report states what Lean finds; a finding left out or added, a group split
+        # or out of order, or a rule on a node that does not exist must fail
+        D0 = load(HERE / "formal.jsonl")
+        dcontrol = generate(S0, C0, R0, F0, tmp, formal=D0)
+        ok, _, err = lean(dcontrol, tmp)
+        report("d-control", ok, "the made-up formal rules generate a D layer that builds", err)
+        dhead, _, drules = dcontrol.partition("namespace NoLaw.D.D0")
+        for name, what, a, b in [
+                ("d-hide-clash", "the report leaves out the clash between the lov and the forskrift made under it",
+                 r"⟨\d+, \d+, \.clash, some \(true, \.superior\), true⟩, ", ""),
+                ("d-wrong-winner", "the report says the forskrift wins that clash",
+                 r"\.clash, some \(true, \.superior\), true⟩", ".clash, some (false, .superior), true⟩"),
+                ("d-invent-clash", "the report claims a clash between the two age limits that never meet",
+                 r"\] := by decide \+kernel", ", ⟨11, 12, .clash, none, false⟩] := by decide +kernel"),
+                ("d-split-group", "a rule moved to another party's number, so its group mixes two parties",
+                 r"(⟨\d+, ⟨[^⟨⟩]*⟩, \.must(?:Not)?, )(\d+)", lambda m: m.group(1) + str(int(m.group(2)) + 1)),
+                ("d-order", "the groups' keys do not rise", r"\(\d+, \[", "(0, [")]:
+            mutant, k = re.subn(a, b, drules, count=1 if name != "d-order" else 0)
+            ok, _, err = lean(dhead + "namespace NoLaw.D.D0" + mutant, tmp)
+            report(name, k >= 1 and not ok and "error" in err, what, err)
+        d = copy.deepcopy(D0)
+        d[0]["path"] = "ledd-9"
+        ok, _, err = lean(generate(S0, C0, R0, F0, tmp, formal=d), tmp)
+        report("d-node-missing", not ok and "error" in err, "a formal rule on § 3 ledd 9, which does not exist", err)
         cat = re.search(r"noncomputable def cat : List Act := \[«lov/2025-05-27-18»\.act\]", control).group(0)
         ok, _, err = lean(control.replace(cat, "noncomputable def cat : List Act := []"), tmp)
         report("index-drop-act", not ok and "index_complete" in err, "a bucket's catalogue leaves out its act", err)
