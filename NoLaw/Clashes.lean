@@ -4,21 +4,19 @@ import NoLaw.D.D0
 namespace NoLaw.D
 open NoLaw
 
+-- a ministry has thousands of names; the list literals need more than the default depth
+set_option maxRecDepth 100000
+
 /-- All groups together: one party and action never sits in two groups (`Buckets.same_bucket`). -/
 theorem grouped : (NoLaw.D.D0.bs).ok = true := by decide +kernel
 
 /-- The party, action, fact and quantity behind each number. -/
-set_option maxRecDepth 100000 in
 def whoNames : List String := ["eieren", "føreren", "kommunen", "søkeren"]
-set_option maxRecDepth 100000 in
 def actNames : List String := ["bruke bilbelte", "bygge", "male", "melde fra", "rive", "svare [dager]"]
-set_option maxRecDepth 100000 in
 def factsNames : List String := ["dispensasjon er gitt", "fredet", "i strandsonen", "tiltaket er en brygge"]
-set_option maxRecDepth 100000 in
 def qtyNames : List String := ["alder [år]"]
 
 /-- The phrases merged into another (kind, phrase, the name it goes under): data, not proved (SCHEMA.md 9). -/
-set_option maxRecDepth 100000 in
 def merged : List (String × String × String) := [("who", "kommunestyret", "kommunen")]
 
 end NoLaw.D

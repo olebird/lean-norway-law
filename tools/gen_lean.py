@@ -464,12 +464,14 @@ def main():
             mods.append(m)
         write(NL / "Clashes.lean", [HEAD] + [f"import {m}" for m in mods] + ([
             "", "namespace " + R + ".D", "open NoLaw", "",
+            "-- a ministry has thousands of names; the list literals need more than the default depth",
+            "set_option maxRecDepth 100000", "",
             "/-- All groups together: one party and action never sits in two groups (`Buckets.same_bucket`). -/",
             "theorem grouped : (" + " ++ ".join(f"{m}.bs" for m in mods) + ").ok = true := by decide +kernel", "",
             "/-- The party, action, fact and quantity behind each number. -/",
-            *[f"set_option maxRecDepth 100000 in\ndef {k}Names : List String := [{', '.join(lit(x) for x in v)}]" for k, v in vocab.items()], "",
+            *[f"def {k}Names : List String := [{', '.join(lit(x) for x in v)}]" for k, v in vocab.items()], "",
             "/-- The phrases merged into another (kind, phrase, the name it goes under): data, not proved (SCHEMA.md 9). -/",
-            "set_option maxRecDepth 100000 in\ndef merged : List (String × String × String) := [" +
+            "def merged : List (String × String × String) := [" +
             ", ".join(f"({lit(m['kind'])}, {lit(m['from'])}, {lit(m['to'])})" for m in merges) + "]",
             "", f"end {R}.D"] if mods else []))
         if a.findings:
