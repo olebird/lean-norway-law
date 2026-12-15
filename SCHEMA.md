@@ -190,12 +190,16 @@ A node under a repealed or future ledd or paragraf takes that status.
 | `logic` | `contradiction`, `circularDefinition`, `undefinedTerm`, `impossibleCondition`, `numbersDisagree`, `termTwoMeanings` |
 | `outdated` | `deadlinePassed`, `defunctBody`, `oldCountyName` |
 
-- `confidence` (mechanical faults only) is `high`, `medium` or `low`, set from AI checks of how often each kind is
-  real (`results/precision.md`):
-  - `high`: an invalid hjemmel, a reference to a repealed provision, a § numbered twice. About 80% real.
+- `confidence` (mechanical faults only) is `high`, `medium` or `low`: how likely the issue is an error that needs
+  fixing. It is set from AI checks of how often each kind is real (`results/precision.md`) and from Lovdata's answer
+  of 10 December 2026:
+  - `high`: a § numbered twice.
   - `medium` ("needs reading"): a reference to a §, ledd or item the structure lacks (`missingPara`, `missingSub`),
-    not hjemmel. About a third real: most are a misread citation, or a part the structure does not hold.
-  - `low`: targets outside the open data, `future`, `absent` and `missingUnit` targets, every
+    not hjemmel. About a third real: most are a misread citation, or a part the structure does not hold. Lovdata
+    confirms the real ones are errors to fix.
+  - `low`: every hjemmel issue, since the hjemmel field keeps the hjemmel from when the act was made (Lovdata), and
+    every reference to a repealed provision, which Lovdata says does not have to be fixed. Both are mostly true (about
+    80% in AI checks). Also low: targets outside the open data, `future`, `absent` and `missingUnit` targets, every
     `skippedDesignation` (an item may be repealed and left out) and every `numeratorMismatch` (an unnumbered
     paragraph or table note in between is also counted as a ledd). Any issue also goes `low` when it is found:
     - in plain text with no act or § named (the parser assumed this act),
@@ -204,8 +208,12 @@ A node under a repealed or future ledd or paragraf takes that status.
     - in an act whose title says overgang or ikrafttredelse,
     - in text about repeal, transition or commencement: a § whose title says ikrafttredelse, overgang, oppheving or
       endring, or a node whose words say dagjeldende, oppheves, lød or tidligere. Old §§ are named there on purpose.
-- `id` in `results/mechanical.csv` is `M` and a short hash of the place, kind, target and quote, so the same issue
-  keeps its id from run to run.
+- `id` in `results/mechanical.csv` is `M` and a short hash of where the words are and what they say: `act`, `para`,
+  `path`, the reference's `source` (`text`, `link` or `hjemmel`; none for numbering), the `quote`, and `n`, which of
+  the targets read from those words at that place it is, counted in `refs.jsonl` order before any check (0 for the
+  first; "§ 17-3 fjerde og sjette ledd" and a range are two). Not the kind or the target: they are the parser's
+  reading, and the same issue keeps its id from run to run and when a parser fix reads it another way. Without
+  `source` and `n`, 935 groups of issues would share an id (December 2026).
 - Faults are only taken from text in force, in documents that are not amending acts ("§ 7 oppheves" points at a
   repealed § on purpose). The same issue at the same place is listed once.
 - `basis` says how the fault is known: `proved` (Lean's kernel checks it), `mechanical` (a fixed check, not proved) or `reading` (an LLM read it and a second reading confirmed it).
@@ -230,6 +238,10 @@ A node under a repealed or future ledd or paragraf takes that status.
 ```
 
 `norm` is one of `plikt`, `forbud`, `adgang`, `kompetanse`, `rettighet`, `unntak`, `definisjon`, `straff` or `virkning`.
+
+The full run of 12 December 2026 is committed as `results/rules.jsonl.gz` (written by `tools/export_rules.py`). The
+export moves a rule to the § that holds its quote when that is the only § of the act with it (1,136 rules); every
+other rule is as the model wrote it. `quote` is copied exactly from the § for about 98 % of rules.
 
 ## 9. Out of scope in v1
 

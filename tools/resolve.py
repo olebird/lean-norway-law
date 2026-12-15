@@ -6,8 +6,9 @@
   python3 tools/resolve.py --selftest  # tests/lean rows: every outcome the Lean tests state comes out the same
 
 Issues are only taken from text in force, in documents that are not amending acts ("§ 7 oppheves" points at a
-repealed § on purpose). Each issue has a `confidence` (SCHEMA 7): `high` (hjemmel and repealed targets, about 80% real
-in AI checks), `medium` (a cited §, ledd or item missing: about a third real, needs reading) or `low`.
+repealed § on purpose). Each issue has a `confidence` (SCHEMA 7), how likely it is an error that needs fixing: `high`
+(a § numbered twice), `medium` (a cited §, ledd or item missing: about a third real, needs reading) or `low` (among
+them every hjemmel issue and every reference to a repealed provision: true, but Lovdata says they need no fix).
 """
 import collections, csv, hashlib, json, os, re, sys
 
@@ -259,7 +260,7 @@ def targets(t):
 
 def reference_faults(c, refs, stats):
     """Resolved refs (yielded) and the reference issues they show (appended to the returned list)."""
-    out, seen = [], set()
+    out, seen, nth = [], set(), collections.Counter()
     for r in refs:
         frm = c.where(r["from"])
         stats["from not placed" if r["source"] != "hjemmel" and frm[1] is None else "from placed"] += 1
@@ -269,6 +270,8 @@ def reference_faults(c, refs, stats):
                 and (frm[1] is None or best(c.places.get((a, frm[1], frm[2])) or c.places.get((a, frm[1], ""))
                                             or {"inForce"}) == "ok"))
         for t in targets(r["target"]):
+            words = (a, frm[1], frm[2], r["source"], r["raw"])
+            n, nth[words] = nth[words], nth[words] + 1   # which target read from these words here: 0, 1, ...
             o, t = c.resolve(t, frm)
             stats[f"outcome {o}"] += 1
             row = dict(r, **{"from": {"act": a, "para": frm[1], "path": frm[2]}}, target=t, outcome=o)
@@ -299,7 +302,7 @@ def reference_faults(c, refs, stats):
             basis = "proved" if o in ("missingPara", "absent", "missingSub") or (
                 o in ("repealed", "future") and not t.get("unit") and (t["act"], t.get("para"), "") in c.places
             ) else "mechanical"
-            out.append({"family": "reference", "kind": kind, "basis": basis, "confidence": conf,
+            out.append({"id": issue_id(*words, n), "family": "reference", "kind": kind, "basis": basis, "confidence": conf,
                         "act": a, "para": frm[1], "path": frm[2], "quote": r["raw"],
                         "evidence": {"target": t, "outcome": o}, "note": note})
     reference_faults.found = out
@@ -315,19 +318,25 @@ def implicit(raw, t, frm):
                 and not re.search(r"\b(denne|dette|loven|lova|lovens|forskriften|forskrifta|forskriftens)\b", raw, re.I))
 
 
+# Lovdata (forskrifter, 10 December 2026): both are true, but neither needs fixing
+HJEMMEL_NOTE = "Lovdata: the hjemmel field keeps the hjemmel from when the act was made, so this is not necessarily an error"
+REPEALED_NOTE = "Lovdata: a reference to a repealed provision does not have to be fixed"
+
+
 def issue(source, o, t):
-    """(kind, confidence, note) for one resolved target, or (None, None, None)."""
+    """(kind, confidence, note) for one resolved target, or (None, None, None). `confidence` is how likely the issue
+    is an error that needs fixing (SCHEMA 7)."""
     hj = source == "hjemmel"
     if o == "missingUnit":
         return (("invalidHjemmel" if hj else "danglingRef"), "low",
                 "chapters inside annexes and some part names are not read; check by hand")
     if o in ("missingPara", "missingSub"):
         if hj:
-            return "invalidHjemmel", "high", None
+            return "invalidHjemmel", "low", HJEMMEL_NOTE
         return ("danglingRef", "medium",   # AI checks: a third are real; most misses are a misread citation
                 "the target is missing from the structure, but such citations are often misread: needs reading")
     if o == "repealed":
-        return ("invalidHjemmel" if hj else "refToRepealed"), "high", None
+        return ("invalidHjemmel", "low", HJEMMEL_NOTE) if hj else ("refToRepealed", "low", REPEALED_NOTE)
     if o == "future":
         return ("invalidHjemmel" if hj else "refToFuture"), "low", "the provision exists but is not in force yet"
     if o == "absent":
@@ -393,15 +402,16 @@ def numbering_faults(c):
     return out
 
 
-def issue_id(x):
-    """The same issue keeps its id from run to run: a hash of where it is, what kind, what it points at."""
-    t = x["evidence"].get("target") or {}
-    key = [x["act"], x["para"], x["path"], x["kind"], t.get("act"), t.get("unit"), t.get("para"), t.get("path"), x["quote"]]
+def issue_id(act, para, path, source, quote, n=0):
+    """The same issue keeps its id from run to run, and when the parser reads its words another way: a hash of where
+    the words are (the place, and `source`: text, link or the hjemmel field), the words, and which of the targets read
+    from them it is (n: "§ 17-3 fjerde og sjette ledd" is two). Never of the kind or the target, which are readings."""
+    key = [act, para, path, source, quote, n]
     return "M" + hashlib.sha1(json.dumps(key, ensure_ascii=False).encode()).hexdigest()[:8]
 
 
 def numbering(a, p, path, kind, conf, quote, ev, note):
-    return {"family": "numbering", "kind": kind, "basis": "proved", "confidence": conf,   # the structure proves it
+    return {"id": issue_id(a, p, path, None, quote), "family": "numbering", "kind": kind, "basis": "proved", "confidence": conf,   # the structure proves it
             "act": a, "para": p, "path": path, "quote": quote, "evidence": ev, "note": note}
 
 
@@ -439,7 +449,6 @@ def run(folder, csv_path, corpus):
     faults = reference_faults.found + numbering_faults(c)
     order = {"high": 0, "medium": 1, "low": 2}
     faults.sort(key=lambda x: (order[x["confidence"]], x["kind"], x["act"], x["para"] or "", x["path"]))
-    faults = [{"id": issue_id(x), **x} for x in faults]
     assert len({x["id"] for x in faults}) == len(faults), "two issues share an id"
     with open(os.path.join(folder, "faults.jsonl"), "w", encoding="utf-8") as f:
         for x in faults:
@@ -475,6 +484,14 @@ def selftest():
     # a § that names a section of §§ (a kapittel row labelled "§7") is that unit: units are not in the Lean structure
     assert c.resolve({"act": "lov/2099-12-31-1", "para": "§7", "path": ""}, frm) == (
         "ok", {"act": "lov/2099-12-31-1", "para": None, "path": "", "unit": "§7"})
+    # the same words read another way (another kind, another target) keep their id
+    r = {"from": {"act": "lov/2099-12-31-1", "para": "§6", "path": "ledd-1"}, "raw": "§ 4 annet ledd", "source": "text"}
+    two = []
+    for path in ("ledd-2", "ledd-3"):   # repealed, missing
+        t = {"act": "lov/2099-12-31-1", "para": "§4", "path": path, "punktum": None}
+        list(reference_faults(c, [dict(r, target=t)], collections.Counter()))
+        two += reference_faults.found
+    assert len(two) == 2 and two[0]["kind"] != two[1]["kind"] and two[0]["id"] == two[1]["id"], two
     print(f"selftest ok ({len(rows)} Lean test references)")
 
 

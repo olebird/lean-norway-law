@@ -11,7 +11,8 @@ reading runner (lane D, tools/read/run.py) rewrites as it goes:
   {"state": "running" | "done" | "stopped" | "error", "total": 94753, "done": 1200,
    "flagged": 40, "confirmed": 12, "tokens_in": 0, "tokens_out": 0, "cost_usd": 0.0,
    "current": "lov/2005-06-17-62 §4-6", "started": "<ISO time>", "updated": "<ISO time>",
-   "recent": [{"act": "...", "para": "...", "kind": "contradiction", "text": "..."}]}
+   "recent": [{"act": "...", "para": "...", "kind": "contradiction", "text": "..."}],
+   "reason": "why the run stopped or ended, in plain words (or null)"}
 
 Write it atomically (a temp file in out/read/, then os.replace onto progress.json) so a read never sees half a file.
 A job may add "figs": [[label, value], …] to show its own figures and "unit" for the progress line.
@@ -252,7 +253,7 @@ const big=x=>x==null?"–":Intl.NumberFormat("en-US",{notation:"compact",maximum
 const usd=x=>x==null?"–":"$"+Number(x).toFixed(2);
 const el=(tag,text,cls)=>{const e=document.createElement(tag);e.textContent=text;if(cls)e.className=cls;return e};
 async function call(path,body){let r;try{r=await fetch(path,{method:"POST",headers:{"Content-Type":"application/json","X-Token":T},body:JSON.stringify(body||{})})}catch(e){throw new Error("The page's server isn't running. In Terminal, in the project folder, run: python3 tools/read/ui.py")}const j=await r.json();if(!r.ok)throw new Error(j.error||"Failed");return j}
-let MODELS={},modelShown=false;
+let MODELS={},modelShown=false,shownState=null;
 const price=m=>m.in===0&&m.out===0?"free":`$${(m.in*1e6).toFixed(2)} in / $${(m.out*1e6).toFixed(2)} out per million tokens`;
 function modelLine(s){const id=s.model,m=MODELS[id],f=s.key.free_model_daily_requests;
  let t=`Using ${id}${m&&m.name?` (${m.name})`:""}. `;
@@ -282,6 +283,7 @@ function render(s){
  $("current").textContent=run&&run.current?(st==="running"?"Now: ":"")+run.current:"";
  const sel=$("job");if(!sel.options.length){for(const j of s.jobs){const o=document.createElement("option");o.value=j.id;o.textContent=j.label+(j.ready?"":" (not built yet)");o.disabled=!j.ready;sel.append(o)}}
  $("start").disabled=!s.runner||!k.saved||s.running;$("stop").disabled=!s.running;
+ if(run&&run.reason&&!s.running&&st!==shownState)msg("runmsg",run.reason,st==="error");shownState=st;
  const rec=(run&&run.recent)||[];$("norecent").hidden=rec.length>0;
  $("recent").replaceChildren(...rec.slice(-12).reverse().map(r=>{const li=el("li","");li.append(el("b",`${r.act||""} ${r.para||""}`),el("span",` · ${r.kind||""}`,"small"),el("div",r.text||""));return li}));
 }

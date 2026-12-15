@@ -20,9 +20,30 @@ issues, but this fresh sample found new kinds of misreads.
 | Refers to a § that does not exist | 2 | 0 | 8 |
 | Refers to a ledd, number or letter that does not exist | 5 | 9 | 5 |
 
+## Lovdata's answer, 10 December 2026
+
+Lovdata read the 36 issues sent on 8 December and confirmed they are real. Two kinds do not need fixing, though:
+
+- **A reference to a repealed provision** does not have to be fixed.
+- **The hjemmel field** keeps the hjemmel from when the act was made, plus any added later. A hjemmel that has since
+  been repealed or renumbered is not necessarily an error.
+
+So `confidence` now says how likely an issue is an error that needs fixing. Hjemmel issues and references to a
+repealed provision are `low`, with Lovdata's reason in the `note` column. They are still mostly true: the figures below
+measure that.
+
+| Level | Issues | What |
+|---|---|---|
+| `high` | 2 | a § numbered twice |
+| `medium`, needs reading | 520 | a cited §, ledd or item is missing: the kind of error that needs fixing |
+| `low` | 12,544 | among them 2,546 hjemmel issues and 579 references to a repealed provision |
+
+The counts are after the parser fixes of 12 December (below). On 10 December they were 603 medium and 12,634 low, with
+582 references to a repealed provision.
+
 ## The split this led to
 
-From code after 0a7025b, the list has three levels instead of two. The figures come from the two checks below.
+From code after 0a7025b until Lovdata's answer, the list had three levels instead of two. The figures come from the two checks below.
 
 | Level | Issues | Real in the checks |
 |---|---|---|
@@ -62,6 +83,27 @@ two different prompts, and keeps the two verdicts. To test it, it first read the
 - Going by the test above, most confirmed issues are real, about half the split ones are, and a few rejected ones are.
 - 7 of the 36 issues sent to Lovdata on 8 December are medium. The model confirmed all 7.
 - The run cost $0 and used 1.9 million tokens in and 1.5 million out.
+
+### After the parser fixes, 12 December 2026
+
+The rejected readings were grouped by cause, and four kinds of misreading were fixed in `tools/refs_no.py`: an old act
+cited by its short name in an older act (such as straffeloven in a 1961 forskrift), an act named by its full title, flat
+ranges such as "§ 1-3" in acts numbered 1, 2, 3, and chapter letters such as "§ 13 a-4". Each kind has labelled rows
+in `tests/refs/candidates.csv` (C248–C259, AI-checked).
+
+| Result | Before | After |
+|---|---|---|
+| confirmed | 198 | 194 |
+| split | 64 | 55 |
+| rejected | 341 | 266 |
+| not read yet (new) | 0 | 5 |
+| medium in all | 603 | 520 |
+
+- Confirmed among medium rises from 33% to 37%.
+- 4 confirmed issues are gone. 2 cite bilforskriften § 5d, now read as the earlier bilforskrift; 2 cite
+  kjøretøyforskriften § 23-3 nr. 21–30, now read in the right act.
+- 1 new medium issue is a misreading the fixes caused: "§ 11" of "skolens reglement" in forskrift/2017-06-27-1229
+  § 1-10 is read as § 11 of lov/2024-03-08-9. It is not fixed yet.
 
 ## By type, last two checks together (100 issues)
 

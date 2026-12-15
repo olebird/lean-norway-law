@@ -9,4 +9,5 @@ mods() { ls out/lean/Corpus/$1/*.lean | sed 's|^out/lean/||; s|\.lean$||; s|/|.|
 mods S | xargs -n "$J" lake build -q
 mods F | xargs -n "$J" lake build -q
 mods R | xargs -n "$J" lake build -q
+[ -d out/lean/Corpus/N ] && mods N | xargs -n "$J" lake build -q   # rules, from gen_lean.py --rules
 lake build Corpus

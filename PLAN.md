@@ -145,6 +145,34 @@ Join B's raw references to A's structure and run the mechanical checks:
 - Run the second reading, then triage, regenerate the Lean, and run F's export.
 - **Milestone 3:** the full fault list with `basis` = proved, mechanical or reading, and `REPORT.md` with precision figures.
 
+## K: Rules that clash, a test on one ministry (planned 2026-12-12; starts after the full rules run)
+
+**Question.** Can vectors pick out the few pairs of rules worth checking for a clash (a duty in one § and a
+prohibition in another, two deadlines for the same act, two bodies given the same power), so that an AI judge reads
+only those? All pairs is not possible: about 10,000 rules in one ministry make 50 million pairs.
+
+**Area.** Kommunal- og distriktsdepartementet: 175 acts and about 2,900 § in force, among them plan- og
+bygningsloven, TEK17 and byggesaksforskriften. Mid-sized, and it ties in with the building pilot (lean-norway-bygg).
+
+**Steps** (all AI-checked; no person labels anything):
+1. **Rules.** Take this ministry's rules from the full run (`out/read-rules/rules.jsonl`, v2 prompt).
+2. **Vectors.** Embed each rule as "who | what | conditions" with a free multilingual model run on this Mac (a one-time
+   download of about 0.5–1 GB; ask before downloading). Minutes, not hours.
+3. **Candidates.** For each rule, its 10 nearest rules in other §. Keep pairs whose kinds can clash: plikt–forbud,
+   adgang–forbud, rettighet–forbud, plikt–plikt (different numbers or deadlines), kompetanse–kompetanse.
+4. **Judge.** The free model reads both § in full, not just the rule summaries (rules are coarse, about one per
+   ledd), and classes each pair: real clash / special rule overrides the general one / same rule twice / unrelated.
+   About 20 pairs a request, so roughly 100 requests.
+5. **Check.** Claude reads about 150 judged pairs blind: precision per class. For recall of step 3, rerun step 3
+   with 50 neighbours on a tenth of the rules and count the clashes the 10-neighbour run missed.
+6. **Report.** `out/report/conflicts-kdd.md` (local), with counts, precision, the best examples and a go/no-go for
+   all ministries. Nothing is published or sent to anyone before the owner says so.
+
+**Done when** the report says how many real clashes the method finds per 1,000 rules, and at what precision.
+
+**Later, if it works.** A confirmed clash becomes two `Norm` values in Lean and a theorem that they cannot both hold
+under the stated condition, the same way `Miss.ok` turns a broken reference into a proved fact.
+
 ---
 
 ## Human work (needs a Norwegian reader)

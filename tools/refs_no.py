@@ -28,7 +28,7 @@ class Block:
     """The text a Lovdata element with an `id` holds itself, with its links. Runs cut by an id'd child are joined by \\n."""
 
     def __init__(self, xml_id, para, unit):
-        self.xml_id, self.para, self.unit, self.head = xml_id, para, unit, ""
+        self.xml_id, self.para, self.unit, self.head, self.changed = xml_id, para, unit, "", ""
         self.text, self.links = "", []  # links: (start, end, href)
 
     def add(self, s, href=None):
@@ -54,10 +54,12 @@ def blocks(main):
     """Yield a Block for every id'd element in <main>, in document order, skipping what `skipped` says."""
     out = []
 
-    def visit(el, para, unit, head=""):
+    def visit(el, para, unit, head="", changed=""):
         if el.tag == "article" and el.get("class") in ("legalArticle", "futureLegalArticle"):
             para = el.get("data-name") or para
             head = " ".join("".join(x.itertext()) for x in el.iter("span") if x.get("class") == "legalArticleTitle")
+            changed = max((date_of(*d) for x in el.iter() if x.get("class") == "changesToParent"
+                           for d in CHANGED.findall("".join(x.itertext()))), default="")
         if el.tag == "section":
             unit = el.get("data-name") or unit
             h = next((c for c in el if c.tag in ("h1", "h2", "h3", "h4", "h5", "h6")), None)
@@ -65,12 +67,12 @@ def blocks(main):
             if mh:
                 para = "§" + mh.group(1)  # commentary "Til § 16 …": its "andre ledd" is § 16's
         b = Block(el.get("id"), para, unit)
-        b.head = head
+        b.head, b.changed = head, changed
         out.append(b)
-        fill(el, b, None, para, unit, head)
+        fill(el, b, None, para, unit, head, changed)
         b.text = b.text.strip()
 
-    def fill(el, b, href, para, unit, head):
+    def fill(el, b, href, para, unit, head, changed):
         if el.text:
             b.add(el.text, href)
         for ch in el:
@@ -78,14 +80,14 @@ def blocks(main):
                 pass
             elif ch.get("id") and ch.tag != "a":
                 b.cut()
-                visit(ch, para, unit, head)
+                visit(ch, para, unit, head, changed)
             elif ch.tag == "br":
                 b.add(" ")
             else:
                 inline = ch.tag in INLINE
                 if not inline:
                     b.add(" ")
-                fill(ch, b, ch.get("href") if ch.tag == "a" else href, para, unit, head)
+                fill(ch, b, ch.get("href") if ch.tag == "a" else href, para, unit, head, changed)
                 if not inline:
                     b.add(" ")
             if ch.tail:
@@ -93,6 +95,10 @@ def blocks(main):
 
     visit(main, None, None)
     return [b for b in out if b.text]
+
+
+def date_of(d, mon, y):
+    return f"{y}-{MONTHS[mon[:3].lower()]:02d}-{int(d):02d}"
 
 
 def load(path):
@@ -120,7 +126,7 @@ LEDDN = r"(?:ledd|leddet|leden|ledet|leddene|stykke|stykket)"
 PKT = rf"(?:nest siste|siste|{ORD})"
 I = re.I
 
-PARA = r"\d+(?:[A-Z]|[a-z](?=-\d))?(?:-\d+[A-Z]?)*(?: ?[a-hj-zæø](?![\w])|[a-zæø](?![\w]))?(?![\w]|\.\d|,\d)"
+PARA = r"\d+(?:[A-Z]|[a-z](?=-\d)| [A-Za-z](?=-\d))?(?:-\d+[A-Z]?)*(?: ?[a-hj-zæø](?![\w])|[a-zæø](?![\w]))?(?![\w]|\.\d|,\d)"
 Q = [  # qualifier kind, regex; the value group is a list of items
     ("ledd", re.compile(rf"({ORD}(?:{SEP}{ORD})*) {LEDDN}(?!\w)", I)),
     ("rel", re.compile(rf"(forrige|foregående|føregåande|neste|siste|dette|same|samme) {LEDDN}(?!\w)", I)),
@@ -135,6 +141,7 @@ CONT = re.compile(r", | og | eller | samt ")
 UNIT_NOUN = re.compile(r" (?:dager|døgn|dagar|uker|veker|måneder|månader|år|timer|timar|prosent|kroner|kr|ganger|gonger|"
                        r"mill|millioner|milliarder|personer|meter|km|kg|tonn|%)\b", I)
 MONTH = r"(januar|februar|mars|april|mai|juni|juli|august|september|oktober|november|desember|jan|feb|mar|apr|jun|jul|aug|sept?|okt|nov|des)"
+CHANGED = re.compile(rf"(\d{{1,2}})\.? {MONTH}\.? (\d{{4}})", I)  # "Endret ved lov 17 april 2020 nr. 25"
 DATE_RE = re.compile(rf"(lov|lova|loven|forskrift|forskrifta|forskriften|kgl\. ?res\.|kongelig resolusjon)(?: av)? (\d{{1,2}})\.? {MONTH}\.? (\d{{4}})(?: nr\.? ?(\d+))?(?!\w)", I)
 SAME_RE = re.compile(r"(?:samme|same|nevnte) (lov|lova|loven|lovs|lovens|forskrift|forskrifta|forskriften|forskrifts)(?!\w)", I)
 THIS_RE = re.compile(r"(?:denne|dette) (lov|loven|lova|lovs|forskrift|forskriften|forskrifta|forskrifts)(?!\w)|(loven|lova|forskriften|forskrifta) her(?!\w)", I)
@@ -155,7 +162,7 @@ STOP_NAME = {"særloven", "særlova", "hovedloven", "underloven", "modelloven", 
 
 
 TITLE = {}  # act id -> title, filled by load_titles
-TITLE_START = {}  # first four words of a lower-cased title -> [(title, act id)], filled by load_titles
+TITLE_START = {}  # first three words of a lower-cased title or "lov om" name -> [(title, act id)], filled by load_titles
 
 
 def load_titles(path):
@@ -166,13 +173,14 @@ def load_titles(path):
         for line in fh:
             row = json.loads(line)
             TITLE[row["id"]] = row["title"]
-            tl = " ".join(row["title"].lower().split())
-            if re.match(r"(lov|forskrift) om ", tl):
-                TITLE_START.setdefault(" ".join(tl.split()[:4]), []).append((tl, row["id"]))
+            tl = re.sub(r" [(\[][^()\[\]]*[)\]]$", "", " ".join(row["title"].lower().split()))  # "… skipsregister [NIS-loven]"
             for n in row["names"]:
                 n = re.sub(r"\s*\(.*?\)\s*", "", n).strip().lower()
                 if n:
                     names.setdefault(n, set()).add(row["id"])
+            for x in {tl} | {" ".join(n.lower().split()) for n in row["names"]}:  # names like "forskrift om plantehelse"
+                if re.match(r"(lov|forskrift) om ", x):
+                    TITLE_START.setdefault(" ".join(x.split()[:3]), []).append((x, row["id"]))
     return names
 
 
@@ -346,7 +354,7 @@ class Doc:
         if m and not re.search(r"(?<!\w)(?:gi|gir|gis|gje|gjev|gjeve|fastsette|fastsetje|fastset|fastsetter|utferdige|ny|nye|"
                                r"egen|eiga|eigen|særskilt|særskild|nærmere|nærare|utfyllende|utfyllande) $", t[max(0, p - 30):p], I):  # "§ 6 nr. 4 i lov om krigspensjonering for hjemmestyrkepersonell og sivilpersoner"
             low = t[p:p + 300].lower()
-            hits = [(tl, i) for tl, i in TITLE_START.get(" ".join(low.split()[:4]), [])
+            hits = [(tl, i) for tl, i in TITLE_START.get(" ".join(low.split()[:3]), [])
                     if low.startswith(tl) and not re.match(r"\w", low[len(tl):len(tl) + 1])]
             if hits:
                 tl, i = max(hits, key=lambda x: len(x[0]))
@@ -543,6 +551,16 @@ class Scan:
         return [fits(act, para, x) for x in paths if x]
 
     def place_act(self, tgt, target, span, para, end_para, paths=()):
+        """pick_act, then '§ 6-10' in an act numbered 1, 2, 3 (no § 6-10, no hyphenated §§) as §§ 6 to 10."""
+        tgt = self.pick_act(tgt, target, span, para, end_para, paths)
+        xs = PARAS.get(target["act"]) if target["act"] else None
+        m = re.fullmatch(r"§(\d+)-(\d+)([a-z]?)", para.lower())
+        if m and not end_para and xs and para.lower() not in xs and int(m[1]) < int(m[2]) and \
+                {"§" + m[1], f"§{m[2]}{m[3]}"} <= xs and not any("-" in x for x in xs):
+            target["para"], target["range_end"] = "§" + m[1], {"para": f"§{m[2]}{m[3]}", "path": "", "punktum": None}
+        return tgt
+
+    def pick_act(self, tgt, target, span, para, end_para, paths=()):
         """The act a '§ N' row means where the words leave it open; sets target['act'] and returns the act dict."""
         d, t, p = self.doc, self.t, para.lower()
         ends = [x.lower() for x in (para, end_para) if x]
@@ -567,6 +585,10 @@ class Scan:
                 if ph and ph[0] != target["act"] and ph[0] not in TITLE and ph[0][:4] == target["act"][:4] and ph[1] and re.match(re.escape(ph[1].lower()) + r"(?![\d-])", p):
                     target["act"] = ph[0]
                     return {"act": ph[0]}
+            if xs is not None and self.b.changed < target["act"].split("/")[-1][:10] and (any(x not in xs and not ((m := re.fullmatch(r"(§\d+(?:-\d+)*) ?[a-zæø]", x)) and m.group(1) in xs)
+                                       for x in ends) or False in self.fit_paths(target["act"], para, list(paths) or [""])):
+                target["act"] = None  # a 1961 regulation's "straffelovens § 39 nr. 5", in a § not amended since 2005, means
+                return {"act": None}  # the act of 1902, not in the corpus; the 2005 act has no such §: leave the act open
         if target["act"] != d.act or para == self.b.para or tgt.get("this") or \
                 re.match(r" i (?:denne|dette) | ?(?:loven|lova|forskriften|forskrifta) her", t[span[1]:], I):
             return tgt
@@ -714,6 +736,10 @@ class Scan:
             tail = None
             if w and w.get("act") == ".":
                 A.update({k: w[k] for k in ("this", "word") if w.get(k)})  # "denne forskrift <a>§ 6-13</a>"
+            elif w and w.get("byname") and w.get("act") == act:
+                A["byname"] = w["byname"]  # "straffelovens <a>§ 39</a> nr. 5" linked to the act the name means now
+            elif not w and (mn := NAME_RE.match(t[s:e])) and self.doc.pick(lookup(self.doc.titles, mn.group(1)), mn.group(1)) == act:
+                A["byname"] = True  # "<a>straffelovens § 39</a>"
         src = {"src": "link", "href": h}
         lt, s0 = t[s:e], self.span_from.get(s, s)
         if not w and re.match(r"§|\d", lt):
@@ -761,7 +787,11 @@ class Scan:
         q0, end = (s + m.end() if m else s), e
         if re.search(r"\d$", lt):
             mm = re.match(r" ?([a-hj-zæø])(?![\w])|(i)(?![\w])", t[e:])
-            if mm:
+            mc = re.match(r" ?[A-Za-z]-\d+(?![\w])", t[e:])  # "<a>§ 13</a> a-4" linked to §13a-4: the href has it
+            if mc and norm_para(lt[re.search(r"\d", lt).start():] + mc.group()).lower().endswith(para.lower()[1:]):
+                end = e + mc.end()
+                q0 = max(q0, end)
+            elif mm:
                 para, end = para + (mm.group(1) or mm.group(2)), e + mm.end()
                 q0 = max(q0, end)
         alts, qend = self.quals(q0, Alt(), cur=(s, e, h))

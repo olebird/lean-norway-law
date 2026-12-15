@@ -6,7 +6,8 @@
 1. `lake build` must pass. The committed generated modules (NoLaw/S, R, F) come from the fixtures and the hand-made
    rows in this folder:
        python3 tools/gen_lean.py --structure fixtures/expected/*.structure.jsonl tests/lean/structure.jsonl \
-           --catalogue tests/lean/catalogue.jsonl --refs tests/lean/refs.jsonl --faults tests/lean/faults.jsonl
+           --catalogue tests/lean/catalogue.jsonl --refs tests/lean/refs.jsonl --faults tests/lean/faults.jsonl \
+           --rules tests/lean/rules.jsonl
 2. NoLaw/ has no `sorry`, no `native_decide` and no axiom declaration, and `#print axioms` on every theorem shows only
    Lean's standard axioms (propext, Quot.sound, Classical.choice).
 3. Mutants: each changes one input row (or one line of the generated Lean). It is generated into a scratch folder,
@@ -20,7 +21,8 @@ repealed ledd, a paragraf not yet in force, § 5 skipped, and two § 2 (the firs
 ledd 2), so that a place is shared by two rows as in 73 acts of the corpus, and a section of §§ labelled "§7" (a
 kapittel row); and a second made-up act, lov/2099-12-31-2, with a § in force. `catalogue.jsonl` is lane A's row for
 valutalova, which drops its repealed paragrafs, and a made-up row saying lov/2099-12-31-2 is not in force yet. In `refs.jsonl` the field `test` says which rows are real references
-read from the fixtures and which are made up. `faults.jsonl` is made up.
+read from the fixtures and which are made up. `faults.jsonl` and `rules.jsonl` are made up (`test` says what each rule
+row checks); the mutants are generated with parts of 3 nodes, so a paragraf's rule coverage comes in parts.
 """
 import copy, json, re, subprocess, sys, tempfile
 from pathlib import Path
@@ -31,7 +33,7 @@ STRUCTURE = sorted(str(p) for p in (ROOT / "fixtures/expected").glob("*.structur
     str(HERE / "structure.jsonl")]
 SCRATCH = ROOT / ".lake"   # beside the build, not on the system disk
 CANON = ["--structure", *STRUCTURE, "--catalogue", str(HERE / "catalogue.jsonl"), "--refs", str(HERE / "refs.jsonl"),
-         "--faults", str(HERE / "faults.jsonl")]
+         "--faults", str(HERE / "faults.jsonl"), "--rules", str(HERE / "rules.jsonl")]
 TIMEOUT = 300
 STD_AXIOMS = {"propext", "Quot.sound", "Classical.choice"}
 P, SF, DORA, AMD, A = "lov/1988-05-06-22", "forskrift/2014-07-01-1019", "lov/2025-05-27-18", "lov/2010-12-17-84", "lov/2099-12-31-1"
@@ -67,7 +69,7 @@ def dump(d, rows_by_name):
     for name, rs in rows_by_name.items():
         (d / name).write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rs), encoding="utf-8")
     return ["--structure", str(d / "s.jsonl"), "--catalogue", str(d / "c.jsonl"), "--refs", str(d / "r.jsonl"),
-            "--faults", str(d / "f.jsonl")]
+            "--faults", str(d / "f.jsonl"), "--rules", str(d / "n.jsonl")]
 
 
 def gen(args, out):
@@ -75,13 +77,14 @@ def gen(args, out):
                    capture_output=True)
 
 
-def generate(struct, cat, refs, faults, tmp):
+def generate(struct, cat, refs, faults, tmp, rules=None):
     """Generate from the given rows into a fresh scratch folder; return the modules assembled into one file."""
     d = Path(tempfile.mkdtemp(dir=tmp))
-    gen(dump(d, {"s.jsonl": struct, "c.jsonl": cat, "r.jsonl": refs, "f.jsonl": faults}), d)
+    gen(dump(d, {"s.jsonl": struct, "c.jsonl": cat, "r.jsonl": refs, "f.jsonl": faults,
+                 "n.jsonl": N0 if rules is None else rules}) + ["--part-nodes", "3"], d)
     nl = d / "NoLaw"
     files = [p for p in lean_files(nl / "S") if p.parent != nl / "S"] + [p for p in lean_files(nl / "S") if p.parent == nl / "S"]
-    files += lean_files(nl / "R") + lean_files(nl / "F")
+    files += lean_files(nl / "R") + lean_files(nl / "F") + lean_files(nl / "N")
     return "import NoLaw.Kernel\n" + "\n".join(re.sub(r"^import .*$", "", p.read_text(encoding="utf-8"), flags=re.M) for p in files)
 
 
@@ -115,6 +118,8 @@ def main():
     # ---- 3. mutants
     S0 = [r for p in STRUCTURE for r in load(p)]
     C0, R0, F0 = load(HERE / "catalogue.jsonl"), load(HERE / "refs.jsonl"), load(HERE / "faults.jsonl")
+    global N0
+    N0 = load(HERE / "rules.jsonl")
 
     def ref(o, i=0):
         return [k for k, r in enumerate(R0) if r["outcome"] == o][i]
@@ -191,10 +196,23 @@ def main():
         dropped = control.replace(act, act.replace(", «lov/2025-05-27-18».p5]", "]"))
         ok, _, err = lean(dropped + claim, tmp)
         report("index-drop-para", not ok and "index_complete" in err, "an act's list leaves out § 6, which is then claimed missing", err)
-        ok, _, err = lean(re.sub(r"^#index_complete .*$", "", dropped, flags=re.M) + claim, tmp)
-        report("index-drop-para-unchecked", ok, "the same without #index_complete builds: the index is what catches it", err)
+        # without the rules layer too: its coverage of § 6 would also catch the drop
+        ok, _, err = lean(re.sub(r"^#index_complete .*$", "", dropped.partition("namespace NoLaw.N.N0")[0], flags=re.M) + claim, tmp)
+        report("index-drop-para-unchecked", ok, "the same without #index_complete and the rules builds: the index is what catches it", err)
         ok, _, err = lean(control.replace(act, act.replace("«lov/2025-05-27-18».p5]", "«lov/2025-05-27-18».p5, «lov/2025-05-27-18».p0]")), tmp)
         report("index-dup-para", not ok and "index_complete" in err, "an act's list holds § 1 twice", err)
+        # the rules: the generator puts every rule on a node that exists, so these change the generated Lean
+        head, _, rules = control.partition("namespace NoLaw.N.N0")
+        for name, what, a, b in [
+                ("rule-node-missing", "a rule's item names § 3 ledd 9, which does not exist",
+                 r'(1988-05-06-22", some \d+, "§3"), "ledd-1", some (\d+)⟩', r'\1, "ledd-9", some \2⟩'),
+                ("rule-item-dropped", "the item of § 3 ledd 2, a node in force, left out",
+                 r'⟨⟨[^⟨⟩]*1988-05-06-22", some \d+, "§3", "ledd-2", some \d+⟩, \[[^\]]*\], (true|false)⟩, ', ""),
+                ("rule-part-gap", "a part of § 3 starts at node 4, after the part before ends at 3",
+                 r'\], 3, 6⟩', "], 4, 6⟩")]:
+            mutant, k = re.subn(a, b, rules, count=1)
+            ok, _, err = lean(head + "namespace NoLaw.N.N0" + mutant, tmp)
+            report(name, k == 1 and not ok and "error" in err, what, err)
         cat = re.search(r"noncomputable def cat : List Act := \[«lov/2025-05-27-18»\.act\]", control).group(0)
         ok, _, err = lean(control.replace(cat, "noncomputable def cat : List Act := []"), tmp)
         report("index-drop-act", not ok and "index_complete" in err, "a bucket's catalogue leaves out its act", err)
@@ -202,7 +220,7 @@ def main():
         r = copy.deepcopy(R0)
         r[ref("ok")]["target"].update(para="§99")
         try:
-            gen(dump(Path(tmp), {"s.jsonl": S0, "c.jsonl": C0, "r.jsonl": r, "f.jsonl": F0}), ROOT)
+            gen(dump(Path(tmp), {"s.jsonl": S0, "c.jsonl": C0, "r.jsonl": r, "f.jsonl": F0, "n.jsonl": N0}), ROOT)
             b = subprocess.run(["lake", "build"], cwd=ROOT, capture_output=True, text=True, timeout=TIMEOUT)
             out = b.stdout + b.stderr
             report("build-dangling", b.returncode != 0 and "Tactic `decide` proved that the proposition" in out,

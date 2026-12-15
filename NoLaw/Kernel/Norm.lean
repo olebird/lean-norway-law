@@ -6,7 +6,8 @@ import NoLaw.Kernel.Basic
 A `Norm` is one rule stated by one node (a ledd, a bokstav, ...), in the vocabulary of `NKind` (SCHEMA.md 8): who it
 binds or empowers, what it requires, forbids, allows or does, under which conditions and with which exceptions. It cites
 (`refs`) the places it relies on, so a rule cannot point at a place that does not exist; `quote` is the node's own
-words, copied exactly (checked against the text when the module is generated).
+words. The generated modules give a rule only its kind (`Norm.of`): its words stay in `results/rules.jsonl.gz`, and
+the theorems are about where rules sit, not what they say.
 
 `Coverage` accounts for one paragraf: an `Item` per node with words of its own, holding the rules it states (none, for a
 lead-in completed by the list below it), or marked as not yet read. Its theorems prove that every item sits on a node of
@@ -30,6 +31,9 @@ structure Norm where
   refs : List Loc := []
   quote : String
   deriving Repr, Inhabited
+
+/-- A rule known by its kind alone. -/
+def Norm.of (k : NKind) : Norm := { kind := k, who := "", what := "", quote := "" }
 
 /-- One node and the rules it states (`read = false`: not yet read, no claim either way). -/
 structure Item where

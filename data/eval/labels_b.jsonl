@@ -1,0 +1,100 @@
+{"id": "E001", "issues": []}
+{"id": "E002", "issues": []}
+{"id": "E003", "issues": []}
+{"id": "E004", "issues": []}
+{"id": "E005", "issues": []}
+{"id": "E006", "issues": []}
+{"id": "E007", "issues": []}
+{"id": "E008", "issues": []}
+{"id": "E009", "issues": []}
+{"id": "E010", "issues": []}
+{"id": "E011", "issues": []}
+{"id": "E012", "issues": [{"kind": "defunctBody", "path": "ledd-1", "quote": "Sosialdepartementet", "note": "Sosialdepartementet finnes ikke lenger (ble Sosial- og helsedepartementet og ble delt i 2002).", "confident": true}]}
+{"id": "E013", "issues": []}
+{"id": "E014", "issues": []}
+{"id": "E015", "issues": [{"kind": "wrongReference", "path": "ledd-1", "quote": "oppfyller kravene i § 2-11", "note": "Paragrafen viser til § 2-11 for kravene til kvalifisert person (og § 2-12 for oppgavene), mens definisjonen i § 1-2 bokstav h sier kravene står i § 2-12; en av henvisningene er feil.", "confident": false}]}
+{"id": "E016", "issues": []}
+{"id": "E017", "issues": []}
+{"id": "E018", "issues": []}
+{"id": "E019", "issues": []}
+{"id": "E020", "issues": []}
+{"id": "E021", "issues": []}
+{"id": "E022", "issues": []}
+{"id": "E023", "issues": []}
+{"id": "E024", "issues": []}
+{"id": "E025", "issues": []}
+{"id": "E026", "issues": []}
+{"id": "E027", "issues": []}
+{"id": "E028", "issues": []}
+{"id": "E029", "issues": []}
+{"id": "E030", "issues": []}
+{"id": "E031", "issues": [{"kind": "defunctBody", "path": "ledd-1", "quote": "Garantikassen for fiskere", "note": "Garantikassen for fiskere er nedlagt og oppgavene overført til andre organer.", "confident": false}]}
+{"id": "E032", "issues": []}
+{"id": "E033", "issues": []}
+{"id": "E034", "issues": []}
+{"id": "E035", "issues": []}
+{"id": "E036", "issues": []}
+{"id": "E037", "issues": []}
+{"id": "E038", "issues": []}
+{"id": "E039", "issues": []}
+{"id": "E040", "issues": []}
+{"id": "E041", "issues": []}
+{"id": "E042", "issues": []}
+{"id": "E043", "issues": []}
+{"id": "E044", "issues": []}
+{"id": "E045", "issues": []}
+{"id": "E046", "issues": []}
+{"id": "E047", "issues": []}
+{"id": "E048", "issues": []}
+{"id": "E049", "issues": []}
+{"id": "E050", "issues": []}
+{"id": "E051", "issues": [{"kind": "defunctBody", "path": "ledd-2", "quote": "Kommunal- og moderniseringsdepartementet", "note": "Kommunal- og moderniseringsdepartementet ble Kommunal- og distriktsdepartementet i 2022, og statsforvaltningsoppgavene gikk til Digitaliserings- og forvaltningsdepartementet i 2024.", "confident": true}]}
+{"id": "E052", "issues": [{"kind": "defunctBody", "path": "punkt-2.3/punkt-1", "quote": "Fiskeridepartementet", "note": "Fiskeridepartementet finnes ikke lenger; oppgavene ligger nå i Nærings- og fiskeridepartementet.", "confident": true}]}
+{"id": "E053", "issues": [{"kind": "defunctBody", "path": "ledd-2", "quote": "Direktoratet for naturforvaltning", "note": "Direktoratet for naturforvaltning ble en del av Miljødirektoratet i 2013.", "confident": true}, {"kind": "defunctBody", "path": "ledd-6", "quote": "Fiskeridepartementet", "note": "Fiskeridepartementet finnes ikke lenger; oppgavene ligger nå i Nærings- og fiskeridepartementet.", "confident": true}]}
+{"id": "E054", "issues": [{"kind": "defunctBody", "path": "ledd-1", "quote": "Kommunal- og moderniseringsdepartementet", "note": "Kommunal- og moderniseringsdepartementet heter Kommunal- og distriktsdepartementet fra 2022.", "confident": true}, {"kind": "defunctBody", "path": "ledd-1", "quote": "fylkesmennene", "note": "Fylkesmannen heter Statsforvalteren fra 1. januar 2021.", "confident": true}]}
+{"id": "E055", "issues": []}
+{"id": "E056", "issues": []}
+{"id": "E057", "issues": []}
+{"id": "E058", "issues": [{"kind": "oldCountyName", "path": "ledd-1", "quote": "Hordaland", "note": "Hordaland fylke ble en del av Vestland i 2020.", "confident": true}, {"kind": "oldCountyName", "path": "ledd-1", "quote": "Sogn og Fjordane", "note": "Sogn og Fjordane fylke ble en del av Vestland i 2020.", "confident": true}]}
+{"id": "E059", "issues": []}
+{"id": "E060", "issues": [{"kind": "oldCountyName", "path": "punkt-2", "quote": "Hedmark", "note": "Hedmark fylke ble en del av Innlandet i 2020.", "confident": true}, {"kind": "oldCountyName", "path": "punkt-2", "quote": "Oppland", "note": "Oppland fylke ble en del av Innlandet i 2020.", "confident": true}, {"kind": "oldCountyName", "path": "punkt-2", "quote": "Sør-Trøndelag", "note": "Sør-Trøndelag fylke ble en del av Trøndelag i 2018.", "confident": true}, {"kind": "oldCountyName", "path": "punkt-2", "quote": "Nord-Trøndelag", "note": "Nord-Trøndelag fylke ble en del av Trøndelag i 2018.", "confident": true}]}
+{"id": "E061", "issues": []}
+{"id": "E062", "issues": [{"kind": "defunctBody", "path": "ledd-2", "quote": "Arbeids- og sosialdepartementet", "note": "Arbeids- og sosialdepartementet heter Arbeids- og inkluderingsdepartementet fra 2022.", "confident": true}]}
+{"id": "E063", "issues": []}
+{"id": "E064", "issues": [{"kind": "defunctBody", "path": "ledd-1", "quote": "Justis- og politidepartementet", "note": "Justis- og politidepartementet heter Justis- og beredskapsdepartementet fra 2012.", "confident": true}]}
+{"id": "E065", "issues": [{"kind": "defunctBody", "path": "ledd-1", "quote": "Industri-", "note": "Industridepartementet finnes ikke lenger (oppgavene ligger nå i Nærings- og fiskeridepartementet).", "confident": true}, {"kind": "defunctBody", "path": "ledd-1", "quote": "Miljøverndepartementet", "note": "Miljøverndepartementet heter Klima- og miljødepartementet fra 2014.", "confident": true}]}
+{"id": "E066", "issues": [{"kind": "oldCountyName", "path": "ledd-1", "quote": "Hedmark", "note": "Hedmark fylke ble en del av Innlandet i 2020.", "confident": true}]}
+{"id": "E067", "issues": [{"kind": "oldCountyName", "path": "ledd-1", "quote": "Viken", "note": "Viken fylke ble oppløst 1. januar 2024 (Østfold, Akershus og Buskerud).", "confident": true}, {"kind": "oldCountyName", "path": "ledd-1", "quote": "Vestfold og Telemark", "note": "Vestfold og Telemark fylke ble delt i Vestfold og Telemark 1. januar 2024.", "confident": true}]}
+{"id": "E068", "issues": [{"kind": "oldCountyName", "path": "ledd-3", "quote": "Hordaland", "note": "Hordaland fylke ble en del av Vestland i 2020.", "confident": true}]}
+{"id": "E069", "issues": []}
+{"id": "E070", "issues": []}
+{"id": "E071", "issues": []}
+{"id": "E072", "issues": [{"kind": "numbersDisagree", "path": "ledd-1/bokstav-a", "quote": "er vederlaget 1 000 000 kroner", "note": "Løyve på 945 tonn og løyve på 780 tonn skal betale samme vederlag, mens bokstav c prissetter utvidingen per tonn; beløpene passer ikke sammen.", "confident": false}, {"kind": "draftingError", "path": "ledd-2", "quote": "Fiskeridirektorat", "note": "Navnet mangler bestemt form: Fiskeridirektoratet.", "confident": false}]}
+{"id": "E073", "issues": [{"kind": "defunctBody", "path": "ledd-1", "quote": "fylkesmannen", "note": "Fylkesmannen heter Statsforvalteren fra 1. januar 2021.", "confident": true}]}
+{"id": "E074", "issues": [{"kind": "defunctBody", "path": "ledd-1", "quote": "Fiskeridepartementet", "note": "Fiskeridepartementet finnes ikke lenger; oppgavene ligger nå i Nærings- og fiskeridepartementet.", "confident": true}]}
+{"id": "E075", "issues": []}
+{"id": "E076", "issues": [{"kind": "deadlinePassed", "path": "ledd-2", "quote": "inntil 31. desember 2025", "note": "Overgangsadgangen til å tilby eksamener etter de gamle rammeplanene løp ut 31. desember 2025, så leddet er uttømt.", "confident": false}]}
+{"id": "E077", "issues": []}
+{"id": "E078", "issues": []}
+{"id": "E079", "issues": []}
+{"id": "E080", "issues": []}
+{"id": "E081", "issues": []}
+{"id": "E082", "issues": []}
+{"id": "E083", "issues": []}
+{"id": "E084", "issues": []}
+{"id": "E085", "issues": []}
+{"id": "E086", "issues": [{"kind": "deadlinePassed", "path": "ledd-3", "quote": "Unntaket gjelder fram til og med 31. desember 2024", "note": "Unntaket for pensjonistavlønning knyttet til fordrevne fra Ukraina gjaldt bare til 31. desember 2024 og er nå uttømt.", "confident": false}]}
+{"id": "E087", "issues": [{"kind": "deadlinePassed", "path": "ledd-3", "quote": "før 1. januar 1994 deponere en erklæring", "note": "Plikten til å deponere erklæring før 1. januar 1994 er for lengst utløpt, men står fortsatt som en plikt.", "confident": true}]}
+{"id": "E088", "issues": []}
+{"id": "E089", "issues": [{"kind": "draftingError", "path": "ledd-2/bokstav-a", "quote": "Norges ellers EUs", "note": "«ellers» skal være «eller»; slik setningen står gir den ikke mening.", "confident": true}]}
+{"id": "E090", "issues": [{"kind": "deadlinePassed", "path": "ledd-2", "quote": "forblir gyldige inntil den 21. april 2023", "note": "Overgangsregelen om gyldighet for gamle sertifikater løp ut 21. april 2023 og er nå uttømt.", "confident": false}]}
+{"id": "E091", "issues": []}
+{"id": "E092", "issues": [{"kind": "numbersDisagree", "path": "ledd-4", "quote": "mindre enn 7 501 kg", "note": "Annet ledd bokstav a unntar lastebiler på 7 500 kg eller mer, mens fjerde ledd omfatter lastebiler under 7 501 kg; en lastebil på nøyaktig 7 500 kg faller inn under begge.", "confident": true}]}
+{"id": "E093", "issues": [{"kind": "wrongReference", "path": "ledd-5", "quote": "forholdet angitt i femte ledd", "note": "Femte ledd viser til seg selv, og forholdet mellom restpensjonstillegg og basispensjonstillegg finnes ikke når det ikke er restpensjonstillegg; parallelt med tredje ledd skulle det vist til fjerde ledd.", "confident": true}]}
+{"id": "E094", "issues": [{"kind": "numbersDisagree", "path": "ledd-1/punkt-2/punkt-6", "quote": "kr 4500", "note": "Satsen for fem personer (kr 4500) bryter med de øvrige satsene (kr 900 per person, kr 4400 for fem personer i 01E, og kr 5300 for seks).", "confident": true}]}
+{"id": "E095", "issues": []}
+{"id": "E096", "issues": []}
+{"id": "E097", "issues": []}
+{"id": "E098", "issues": [{"kind": "circularDefinition", "path": "ledd-1/bokstav-l", "quote": "Utdeling: Utdeling av ferdig istandgjort legemiddel til pasient", "note": "«Utdeling» defineres delvis ved seg selv.", "confident": false}]}
+{"id": "E099", "issues": []}
+{"id": "E100", "issues": [{"kind": "draftingError", "path": "ledd-1/bokstav-b", "quote": "Spitsbergestraktaten", "note": "Skrivefeil i traktatens navn; ellers i paragrafen står «Spitsbergentraktaten».", "confident": true}]}

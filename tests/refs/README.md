@@ -102,3 +102,23 @@ bokstav that the target holds in its first ledd.
 
 C246–C247 (bucket `L-plain`): "§ 2-1a" and "§ 14a" where the act has no such § and the § before the letter has no
 list. The parser keeps the § as written, so the resolver reports a missing §, not a missing bokstav under § 2-1 or § 14.
+
+## Rows added for four parser fixes (AI-checked, 2026-12-12)
+
+A free model read the 603 medium issues twice and rejected 341. Claude grouped the rejections by cause; C248–C259
+(bucket `I1`) cover the four biggest groups the parser can fix by rule, three rows each:
+
+- **A full title with no date** (C248–C250): "lov om norsk internasjonalt skipsregister § 12", where the title in
+  `titles.jsonl` ends in a short name ("[NIS-loven]"), and "forskrift om plantehelse § 4", a listed name. C249:
+  "samme lov" after such a title.
+- **A chapter letter after a space** (C251–C253): "§ 13 a-4", "§ 28 A-1", "§ 16 A-2" are §§ of chapters 13 a, 28 A,
+  16 A, not § 13 bokstav a or § 28.
+- **An old act under its old name** (C254–C256): a 1961 regulation's "straffelovens § 39 nr. 5" is the act of 1902,
+  which is not in the corpus. When a text older than the act a name now means cites a § or item that act lacks, and
+  its § has no amendment note since that act, the parser leaves the act open (`?`). C256 is the guard: its § was
+  amended after the act, so the name means the act in force.
+- **An old-style range** (C257–C259): "§ 1-3", "§§ 29-33", "23-32 a" in an act numbered 1, 2, 3 that has both ends
+  and no such §: §§ 1 to 3.
+
+Left alone: targets that exist under another name or nesting (resolver and
+structure), a law named earlier in the § that "lovens § 3-14" means, and words that name no act (EU articles).
