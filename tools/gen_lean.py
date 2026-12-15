@@ -171,12 +171,16 @@ def main():
             stats["places in acts not in the structure (the kernel rejects them)"] += 1
             return f"⟨[], 0, {lit(act)}, none, {lit(para)}, {lit(path)}, none⟩", set()
         b, ci = where[act]
-        pi = idx = None
-        if para:
-            cs = copies.get((act, para, path)) or [(c[0], None, c[2]) for c in copies.get((act, para, ""), [])[:1]]
-            if cs:
-                pi, idx, _ = next((c for c in cs if c[2] in want), cs[0])
+        pi, idx = place(act, para, path, want)
         return f"⟨{R}.S.{b}.cat, {ci}, {lit(act)}, {opt(pi)}, {lit(para)}, {lit(path)}, {opt(idx)}⟩", {b}
+
+    def place(act, para, path, want=()):
+        """The paragraf's and the node's positions that `loc` writes."""
+        para, path = para or "", path or ""
+        if not para:
+            return None, None
+        cs = copies.get((act, para, path)) or [(c[0], None, c[2]) for c in copies.get((act, para, ""), [])[:1]]
+        return next((c for c in cs if c[2] in want), cs[0])[:2] if cs else (None, None)
 
     def checkable(t, outcome):
         """A status claim needs the target § in the structure; chapters are not modelled. Decided here from the data,
@@ -414,6 +418,8 @@ def main():
         basis_of = deontic.basis_from_catalogue(rows([a.catalogue] if a.catalogue else []))
         merges = list(rows([a.merges] if a.merges else []))
         drules, vocab = deontic.number(rows([a.formal]), merges, basis_of)
+        for r in drules:
+            r["pi"] = place(r["row"]["act"], r["row"].get("para"), r["row"].get("path"), LIVE)[0]
         bks = deontic.buckets(drules)
         span = lambda s: f"⟨{opt(s[0]) if s[0] is None or s[0] >= 0 else f'some ({s[0]})'}, " \
                          f"{opt(s[1]) if s[1] is None or s[1] >= 0 else f'some ({s[1]})'}⟩"
@@ -441,7 +447,7 @@ def main():
                 lits.append(f"({key}, [{',\n    '.join(items)}])")
                 for f in deontic.findings(rs):
                     w = "none" if f[3] is None else f"some ({'true' if f[3][0] else 'false'}, .{f[3][1]})"
-                    brief.append(f"⟨{f[0]['id']}, {f[1]['id']}, .{f[2]}, {w}, {'true' if f[4] else 'false'}⟩")
+                    brief.append(f"⟨{f[0]['id']}, {f[1]['id']}, .{f[2]}, {w}, {'true' if f[4] else 'false'}, {'true' if f[5] else 'false'}⟩")
                     found.append(f)
             write(NL / "D" / f"D{k}.lean", [HEAD, "import NoLaw.Kernel.Deontic"] + [f"import {R}.S.{b}" for b in sorted(used)] + [
                 "", f"namespace {m}", "open NoLaw", "",
@@ -474,14 +480,15 @@ def main():
                                      "quote": r["row"].get("quote")}
                     fo.write(json.dumps({"kind": f[2], "a": one(f[0]), "b": one(f[1]),
                                          "winner": None if f[3] is None else ("a" if f[3][0] else "b"),
-                                         "why": None if f[3] is None else f[3][1], "beyond_basis": f[4]},
+                                         "why": None if f[3] is None else f[3][1], "beyond_basis": f[4],
+                                         "same_para": f[5]},
                                         ensure_ascii=False) + "\n")
         stats["formal rules (D layer)"] = len(drules)
     else:
         write(NL / "Clashes.lean", [HEAD])
     if a.formal:
         stats["formal groups (party and action)"] = len(bks)
-        for kind, n in collections.Counter(f[2] for f in found).items():
+        for kind, n in collections.Counter(f[2] + (" (same paragraf)" if f[5] else "") for f in found).items():
             stats[f"findings: {kind}"] = n
 
     for key, v in sorted(stats.items()):

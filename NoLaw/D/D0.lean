@@ -35,6 +35,6 @@ theorem grouped : bs.ok = true := by decide +kernel
 
 /-- What Lean finds between the rules of each group: every pair is classified (`findings`), and each finding
 holds (`findings_ok`, `DNorm.clash_sound`). -/
-theorem report : (findings bs).map Finding.brief = [⟨1, 2, .clash, some (true, .superior), true⟩, ⟨1, 3, .twice, none, false⟩, ⟨2, 3, .clash, some (false, .later), false⟩, ⟨6, 8, .clash, some (true, .superior), false⟩, ⟨9, 10, .clash, some (false, .later), false⟩, ⟨13, 12, .permits, some (true, .special), false⟩, ⟨12, 14, .clash, some (false, .special), false⟩] := by decide +kernel
+theorem report : (findings bs).map Finding.brief = [⟨1, 2, .clash, some (true, .superior), true, false⟩, ⟨1, 3, .twice, none, false, false⟩, ⟨2, 3, .clash, some (false, .later), false, false⟩, ⟨6, 8, .clash, some (true, .superior), false, false⟩, ⟨9, 10, .clash, some (false, .later), false, false⟩, ⟨13, 12, .permits, some (true, .special), false, false⟩, ⟨12, 14, .clash, some (false, .special), false, true⟩] := by decide +kernel
 
 end NoLaw.D.D0

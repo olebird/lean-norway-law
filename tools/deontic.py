@@ -121,19 +121,24 @@ def beyond_basis(a, b, w):
     return False
 
 
+def same_para(a, b):
+    return a["actid"] == b["actid"] and a.get("pi") == b.get("pi")
+
+
 def classify(a, b):
-    """(first, second, kind, winner, beyond basis) or None, as NoLaw.classify."""
+    """(first, second, kind, winner, beyond basis, same paragraf) or None, as NoLaw.classify."""
+    loc = same_para(a, b)
     if clash(a, b):
         w = winner(a, b)
-        return (a, b, "clash", w, beyond_basis(a, b, w))
+        return (a, b, "clash", w, beyond_basis(a, b, w), loc)
     if permits(a, b):
         w = winner(a, b)
-        return (a, b, "permits", w, beyond_basis(a, b, w))
+        return (a, b, "permits", w, beyond_basis(a, b, w), loc)
     if permits(b, a):
         w = winner(b, a)
-        return (b, a, "permits", w, beyond_basis(b, a, w))
+        return (b, a, "permits", w, beyond_basis(b, a, w), loc)
     if same(a, b):
-        return (a, b, "twice", None, False)
+        return (a, b, "twice", None, False, loc)
     return None
 
 
@@ -214,7 +219,7 @@ def basis_from_catalogue(rows):
 
 def selftest():
     must = lambda **k: {"mod": "must", "who": 0, "act": 0, "how": (None, None), "facts": [], "exc": [], "qty": [],
-                        "actid": "lov/2008-06-27-71", "basis": [], **k}
+                        "actid": "lov/2008-06-27-71", "pi": 0, "basis": [], **k}
     a, b = must(), must(mod="mustNot")
     assert clash(a, b) and classify(a, b)[2] == "clash"
     assert not clash(must(facts=[1]), must(mod="mustNot", exc=[1]))                    # never in the same situation
@@ -226,6 +231,7 @@ def selftest():
     g = classify(must(mod="mustNot"), must(mod="may", facts=[3]))
     assert g[2] == "permits" and g[0]["mod"] == "may" and g[3] == (True, "special")
     assert classify(must(), must())[2] == "twice" and classify(must(), must(who=1)) is None
+    assert classify(must(), must(mod="mustNot"))[5] and not classify(must(), must(mod="mustNot", pi=1))[5]
     rs, v = number([{"act": "lov/1", "norm": "plikt", "who": "Kommunen", "action": "svare", "how": {"hi": 3, "unit": "uker"}},
                     {"act": "lov/1", "norm": "plikt", "who": "kommunestyret", "action": "svare", "how": {"hi": 21, "unit": "dager"}}],
                    [{"kind": "who", "from": "Kommunestyret", "to": "kommunen"}])

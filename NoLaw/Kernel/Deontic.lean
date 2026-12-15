@@ -244,13 +244,15 @@ inductive FKind where
   deriving DecidableEq, Repr, Inhabited
 
 /-- One finding about a pair of rules, with the prevailing rule. `basis`: the losing rule is in a forskrift made under
-the act of the winning rule, so the forskrift may go beyond its hjemmel. -/
+the act of the winning rule, so the forskrift may go beyond its hjemmel. `inPara`: both rules are in the same paragraf,
+where a pair that cannot both hold is almost always a rule and its exception, read without the exception. -/
 structure Finding where
   a : DNorm
   b : DNorm
   kind : FKind
   win : Option (Bool × Why)
   basis : Bool
+  inPara : Bool
   deriving Repr, Inhabited
 
 /-- A forskrift rule that loses to a rule of the lov it is made under. -/
@@ -262,11 +264,13 @@ def beyondBasis (a b : DNorm) (w : Option (Bool × Why)) : Bool :=
 
 /-- What the pair is, if anything: a clash, a permission against a prohibition (either way round), or the same rule in
 two places. -/
+def samePara (a b : DNorm) : Bool := a.at_.act == b.at_.act && a.at_.pi == b.at_.pi
+
 def classify (a b : DNorm) : Option Finding :=
-  if a.clash b then some ⟨a, b, .clash, winner a b, beyondBasis a b (winner a b)⟩
-  else if a.permits b then some ⟨a, b, .permits, winner a b, beyondBasis a b (winner a b)⟩
-  else if b.permits a then some ⟨b, a, .permits, winner b a, beyondBasis b a (winner b a)⟩
-  else if a.same b then some ⟨a, b, .twice, none, false⟩
+  if a.clash b then some ⟨a, b, .clash, winner a b, beyondBasis a b (winner a b), samePara a b⟩
+  else if a.permits b then some ⟨a, b, .permits, winner a b, beyondBasis a b (winner a b), samePara a b⟩
+  else if b.permits a then some ⟨b, a, .permits, winner b a, beyondBasis b a (winner b a), samePara a b⟩
+  else if a.same b then some ⟨a, b, .twice, none, false, samePara a b⟩
   else none
 
 /-- A finding by the rules' numbers, as the generated `report` theorems state them. -/
@@ -276,9 +280,10 @@ structure Brief where
   kind : FKind
   win : Option (Bool × Why)
   basis : Bool
+  inPara : Bool
   deriving DecidableEq, Repr
 
-def Finding.brief (f : Finding) : Brief := ⟨f.a.id, f.b.id, f.kind, f.win, f.basis⟩
+def Finding.brief (f : Finding) : Brief := ⟨f.a.id, f.b.id, f.kind, f.win, f.basis, f.inPara⟩
 
 def Finding.ok (f : Finding) : Bool :=
   match f.kind with

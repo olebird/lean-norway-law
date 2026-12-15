@@ -275,6 +275,7 @@ writes the D layer (`NoLaw/Kernel/Deontic.lean` says what it proves); `--finding
  "action": "...", "quote": "..."}, "b": {...}, "winner": "a", "why": "superior", "beyond_basis": true}
 ```
 
+`same_para` says both rules are in one §, where a finding is almost always a rule and its exception read without it.
 `kind` is `clash` (no conduct obeys both, in a situation where both apply), `permits` (`a` allows what `b` forbids) or
 `twice`; `why` is `superior`, `special` or `later`, or null when neither rule prevails.
 

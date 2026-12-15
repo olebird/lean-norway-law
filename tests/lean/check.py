@@ -228,11 +228,11 @@ def main():
         dhead, _, drules = dcontrol.partition("namespace NoLaw.D.D0")
         for name, what, a, b in [
                 ("d-hide-clash", "the report leaves out the clash between the lov and the forskrift made under it",
-                 r"⟨\d+, \d+, \.clash, some \(true, \.superior\), true⟩, ", ""),
+                 r"⟨\d+, \d+, \.clash, some \(true, \.superior\), true, false⟩, ", ""),
                 ("d-wrong-winner", "the report says the forskrift wins that clash",
-                 r"\.clash, some \(true, \.superior\), true⟩", ".clash, some (false, .superior), true⟩"),
+                 r"\.clash, some \(true, \.superior\), true, false⟩", ".clash, some (false, .superior), true, false⟩"),
                 ("d-invent-clash", "the report claims a clash between the two age limits that never meet",
-                 r"\] := by decide \+kernel", ", ⟨11, 12, .clash, none, false⟩] := by decide +kernel"),
+                 r"\] := by decide \+kernel", ", ⟨11, 12, .clash, none, false, false⟩] := by decide +kernel"),
                 ("d-split-group", "a rule moved to another party's number, so its group mixes two parties",
                  r"(⟨\d+, ⟨[^⟨⟩]*⟩, \.must(?:Not)?, )(\d+)", lambda m: m.group(1) + str(int(m.group(2)) + 1)),
                 ("d-order", "the groups' keys do not rise", r"\(\d+, \[", "(0, [")]:
