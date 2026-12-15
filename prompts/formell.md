@@ -14,6 +14,7 @@ Bruk paragrafens tekst, ikke bare regelens sammendrag: sammendraget kan være fo
 
 For hver regel:
 - `r`: regelens nummer, for eksempel `"R17"`.
+- `norm`: `plikt`, `forbud`, `adgang` eller `rettighet` (se «Typen» under).
 - `who`: den ene parten regelen pålegger, forbyr eller gir adgang eller rett. Når teksten er i passiv, skriv den parten
   teksten forutsetter («søkeren», «kommunen», «departementet»). Bruk grunnform uten bestemt artikkel når det går
   («kommune» blir «kommunen», men skriv samme form hver gang: «kommunen»). Gjelder regelen flere parter, velg den
@@ -35,12 +36,25 @@ For hver regel:
   (også nynorsk og gammel rettskrivning, uendret), høyst 15 ord. Én liste: først `how` (hvis den finnes), så `facts`,
   `exc` og `qty` i samme rekkefølge.
 
+## Unntak, «bare dersom» og typen
+
+- **«bare dersom X», «bare når X», «kun hvis X»** gir adgang *med* X som vilkår, ikke forbud når X: «kan bare ta opp
+  lån dersom det er fastsatt i selskapsavtalen» er `adgang` med `facts: ["lån er fastsatt i selskapsavtalen"]`. Står
+  det samme som et forbud, er det `forbud` med X i `exc`, aldri i `facts`.
+- **Unntak i samme paragraf.** Når et annet ledd eller punktum i paragrafen gjør unntak fra en regel («likevel ikke»,
+  «gjelder ikke», «utstedes ikke for …», «kan ikke … etter at …»), skal unntaket stå på begge reglene: i hovedregelens
+  `exc`, og unntaksregelen skal ha hovedregelens vilkår pluss unntaksvilkåret i `facts`. Da gjelder de to aldri i samme
+  situasjon, eller unntaket er snevrere og går foran.
+- **Typen.** Behold regelens type, med ett unntak: står det «skal ikke», «kan ikke», «må ikke» eller «er forbudt» om
+  handlingen, er det `forbud` selv om regelen er merket `plikt` eller `adgang`, og står det «skal» uten nektelse, er
+  det `plikt` selv om den er merket `forbud`. Oppgi typen du bruker i `norm`.
+
 ## Viktig
 
 - Skriv det samme vilkåret og den samme parten med de samme ordene i hele svaret. Programmet ser bare ordene: «kommunen»
   og «kommunestyret» er to parter for det.
 - Ta ikke med noe som ikke står i teksten. Finner du ikke ord i paragrafen som et vilkår bygger på, utelat vilkåret.
-- `plikt` betyr skal, `forbud` betyr skal ikke, `adgang` og `rettighet` betyr kan. Endre ikke regelens type.
+- `plikt` betyr skal, `forbud` betyr skal ikke, `adgang` og `rettighet` betyr kan.
 
 ## Hva du skal svare
 

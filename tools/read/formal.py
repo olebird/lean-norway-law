@@ -23,7 +23,7 @@ CHARS = 60_000   # § text and rules per request: the answer is about as long as
 S, arr, obj = run.S, run.arr, run.obj
 N = {"type": ["number", "null"]}
 run.SCHEMAS["formell"] = obj(formal=arr(obj(
-    r=S, who=S, action=S, how={"anyOf": [{"type": "null"}, obj(lo=N, hi=N, unit=S)]}, facts=arr(S), exc=arr(S),
+    r=S, norm={"type": "string", "enum": list(KINDS)}, who=S, action=S, how={"anyOf": [{"type": "null"}, obj(lo=N, hi=N, unit=S)]}, facts=arr(S), exc=arr(S),
     qty=arr(obj(q=S, unit=S, lo=N, hi=N)), quotes=arr(S))))
 run.SETTINGS["formell"] = (64_000, "low")
 
@@ -83,7 +83,7 @@ def rows(batch, ans):
         quotes = [q for q in f.get("quotes") or [] if q.strip()]
         ok = len(quotes) >= need and all(run.quote_ok(q, it["p"]["plain"]) for q in quotes)
         out.append({"rule": int(m.group(1)), "act": r["act"], "para": r["para"], "path": r.get("path") or "",
-                    "norm": r["norm"], "who": (f.get("who") or "").strip(), "action": (f.get("action") or "").strip(),
+                    "norm": f.get("norm") if f.get("norm") in KINDS else r["norm"], "norm_read": r["norm"], "who": (f.get("who") or "").strip(), "action": (f.get("action") or "").strip(),
                     "how": how, "facts": f.get("facts") or [], "exc": f.get("exc") or [], "qty": f.get("qty") or [],
                     "quotes": quotes, "quotes_ok": ok, "quote": r.get("quote") or ""})
     return out
@@ -135,6 +135,8 @@ def selftest():
     assert not rows(its, {"formal": [{**good, "quotes": ["innen 5 uker"]}]})[0]["quotes_ok"]
     assert not rows(its, {"formal": [{**good, "facts": ["søknaden er komplett"]}]})[0]["quotes_ok"]   # a fact with no words
     assert rows(its, {"formal": [{**good, "r": "R8"}]}) == []
+    fixed = rows(its, {"formal": [{**good, "norm": "forbud"}]})[0]
+    assert fixed["norm"] == "forbud" and fixed["norm_read"] == "plikt"
     print("formal selftest: ok")
 
 
