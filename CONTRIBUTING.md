@@ -13,6 +13,8 @@ python3 tools/resolve.py --selftest     # the resolver gives the outcomes the Le
 python3 tests/structure/test_fixtures.py   # the structure parser matches the fixtures
 lake build                              # the Lean kernel and the generated fixture modules
 python3 tests/lean/check.py             # lake build, no sorry or extra axioms, and planted errors that must fail
+python3 tools/deontic.py --selftest     # Plan K: the generator's mirror of the clash checks in NoLaw/Kernel/Deontic.lean
+python3 tools/read/formal.py --selftest && python3 tools/read/merge.py --selftest   # Plan K steps 3 and 4, offline
 ```
 
 `tests/lean/check.py` takes about 9 minutes. One of its checks rewrites files in `NoLaw/` and then writes them back. Run

@@ -145,33 +145,45 @@ Join B's raw references to A's structure and run the mechanical checks:
 - Run the second reading, then triage, regenerate the Lean, and run F's export.
 - **Milestone 3:** the full fault list with `basis` = proved, mechanical or reading, and `REPORT.md` with precision figures.
 
-## K: Rules that clash, a test on one ministry (planned 2026-12-12; starts after the full rules run)
+## K: Rules that clash, Lean-first, a test on one ministry (revised 2026-12-15)
 
-**Question.** Can vectors pick out the few pairs of rules worth checking for a clash (a duty in one § and a
-prohibition in another, two deadlines for the same act, two bodies given the same power), so that an AI judge reads
-only those? All pairs is not possible: about 10,000 rules in one ministry make 50 million pairs.
+**Question.** Which rules in force cannot both be obeyed, and which one prevails? The AI only translates; Lean decides.
+The trust that is left sits in the translation of each rule, which a person can read, not in an AI's judgment.
 
 **Area.** Kommunal- og distriktsdepartementet: 175 acts and about 2,900 § in force, among them plan- og
-bygningsloven, TEK17 and byggesaksforskriften. Mid-sized, and it ties in with the building pilot (lean-norway-bygg).
+bygningsloven, TEK17 and byggesaksforskriften. It ties in with the building pilot (lean-norway-bygg).
 
-**Steps** (all AI-checked; no person labels anything):
-1. **Rules.** Take this ministry's rules from the full run (`out/read-rules/rules.jsonl`, v2 prompt).
-2. **Vectors.** Embed each rule as "who | what | conditions" with a free multilingual model run on this Mac (a one-time
-   download of about 0.5–1 GB; ask before downloading). Minutes, not hours.
-3. **Candidates.** For each rule, its 10 nearest rules in other §. Keep pairs whose kinds can clash: plikt–forbud,
-   adgang–forbud, rettighet–forbud, plikt–plikt (different numbers or deadlines), kompetanse–kompetanse.
-4. **Judge.** The free model reads both § in full, not just the rule summaries (rules are coarse, about one per
-   ledd), and classes each pair: real clash / special rule overrides the general one / same rule twice / unrelated.
-   About 20 pairs a request, so roughly 100 requests.
-5. **Check.** Claude reads about 150 judged pairs blind: precision per class. For recall of step 3, rerun step 3
-   with 50 neighbours on a tenth of the rules and count the clashes the 10-neighbour run missed.
-6. **Report.** `out/report/conflicts-kdd.md` (local), with counts, precision, the best examples and a go/no-go for
-   all ministries. Nothing is published or sent to anyone before the owner says so.
+**Steps** (the AI's work is AI-checked; no person labels anything before step 6):
+0. **Clean-up.** Done by `tools/export_rules.py`: 1,136 rules whose quote sits in exactly one other § were moved there.
+1. **Rules.** This ministry's plikt, forbud, adgang and rettighet from `results/rules.jsonl.gz` (on the Mac, where
+   `out/catalogue.jsonl` says which ministry owns an act).
+2. **A rule language in Lean** (`NoLaw/Kernel/Deontic.lean`, done): a party must, must not or may do an action, with a
+   number in a span, under facts, exceptions and conditions on quantities. Lean defines when a rule applies, when
+   conduct obeys it, a clash, a permission against a ban, lex superior, specialis and posterior, and proves the checks
+   sound once, with no axioms beyond Lean's standard three.
+3. **Translate** (`tools/read/formal.py`, `prompts/formell.md`): each rule with its § into formal form (SCHEMA.md 9).
+   Every value must come with words from the §; a row whose words are not in the § is left out.
+4. **Merge** (`tools/read/merge.py`, `prompts/samme.md`): phrases that mean the same party, action, fact or quantity.
+   Vectors from a free local model propose pairs, the free model judges them (in doubt: no), and every merge is a row of
+   `merges.jsonl` that Lean shows as data (`NoLaw.D.merged`). Needs the owner's OK for a one-time download of about
+   0.5 GB.
+5. **Lean decides** (`tools/gen_lean.py --formal --merges --findings`, done): rules grouped by party and action (the
+   grouping is proved to miss no pair), every pair in a group classified, and each module's `report` theorem states
+   the findings, which the kernel recomputes. A finding that is wrong or left out fails the build.
+6. **Check the translations.** Claude reads, blind, the translations behind every finding and a random 150 of the rest:
+   is each faithful to the Norwegian? It also counts the clashes the merging step lost, on a sample. Then the owner or a
+   Norwegian lawyer reads the top 10–20 findings.
+7. **Report.** `out/report/conflicts-kdd.md` (local): proved clashes per 1,000 rules, translation accuracy, the best
+   examples, and a go/no-go for all ministries. Nothing is published or sent before the owner says so.
 
-**Done when** the report says how many real clashes the method finds per 1,000 rules, and at what precision.
+**What a finding means.** "If these two translations are right, there is a situation where both rules apply and no
+conduct obeys both" (`DNorm.clash_sound`), or "one allows what the other forbids" (`permits_sound`), plus which rule
+prevails and why. Lean cannot read Norwegian, judge that two phrasings mean the same, or know unwritten exceptions,
+the purpose of a law or court practice; vague words stay opaque facts. A clash between two parties' duties is not
+modelled, and `later` uses the act's date, not the date the § was last amended.
 
-**Later, if it works.** A confirmed clash becomes two `Norm` values in Lean and a theorem that they cannot both hold
-under the stated condition, the same way `Miss.ok` turns a broken reference into a proved fact.
+**Done when** the report says how many proved clashes the method finds per 1,000 rules, and how often the translations
+behind them are faithful.
 
 ---
 

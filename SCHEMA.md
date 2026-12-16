@@ -149,7 +149,7 @@ paragraf is `missingPara`.
 | `future` | the target exists with status `future`, or is a live place in an act whose status is `future` |
 | `notInCorpus` | the target is a document that is not in the open data, e.g. an act repealed before 2001 or an EU act |
 | `ambiguous` | the name fits more than one document (see `data/titles.jsonl` `ambiguous`), or `act` is `null` |
-| `unresolved` | the words don't give a place: "forrige ledd" in a first ledd, a target that is not a § (an embedded instrument such as `eøsl` or `gdpr/a4`, a table anchor), or a § that is in the act's XML only inside a `vedlegg` (section 9: not read), a ledd with no § ("første ledd" outside any §) |
+| `unresolved` | the words don't give a place: "forrige ledd" in a first ledd, a target that is not a § (an embedded instrument such as `eøsl` or `gdpr/a4`, a table anchor), or a § that is in the act's XML only inside a `vedlegg` (section 10: not read), a ledd with no § ("første ledd" outside any §) |
 
 `tools/resolve.py` is the resolver. An act id that is not in the catalogue is always `notInCorpus`: the open data
 can't tell a mistyped id from an act outside it, so v1 never writes `missingAct`. Before it calls a place missing, it
@@ -243,7 +243,44 @@ The full run of 12 December 2026 is committed as `results/rules.jsonl.gz` (writt
 export moves a rule to the § that holds its quote when that is the only § of the act with it (1,136 rules); every
 other rule is as the model wrote it. `quote` is copied exactly from the § for about 98 % of rules.
 
-## 9. Out of scope in v1
+## 9. `formal.jsonl` and `merges.jsonl` (Plan K: rules in a form Lean reasons about)
+
+One row per rule of `rules.jsonl` with kind `plikt`, `forbud`, `adgang` or `rettighet`, translated by the AI:
+
+```json
+{"act": "lov/2008-06-27-71", "para": "§21-7", "path": "ledd-1", "norm": "plikt", "rule": 123456,
+ "who": "kommunen", "action": "avgjøre søknad om tillatelse", "how": {"hi": 12, "unit": "uker"},
+ "facts": ["søknaden er komplett"], "exc": ["tiltaket krever dispensasjon"],
+ "qty": [], "quote": "Søknad om tillatelse … skal avgjøres innen 12 uker."}
+```
+
+- `act`, `para`, `path`, `norm`, `quote`: as in the rule (`rule` is its line in `rules.jsonl`, from 0).
+- `who`: the one party the rule binds or entitles; `action`: what it must, must not or may do, as a short verb phrase.
+- `how`: the number the action is done with, when the rule sets one (a deadline, an amount, a measure): `lo` and `hi`
+  (either may be left out for an open end) and `unit`. Weeks become days, metres millimetres (`tools/deontic.py`
+  `UNIT`); an action carries its unit in its name, so spans in different units are never compared.
+- `facts`: conditions that must hold; `exc`: exceptions, facts that must not hold. Short phrases; vague words ("rimelig
+  tid", "vesentlig") stay phrases and are never turned into numbers.
+- `qty`: conditions on a number of the situation (`{"q": "alder", "unit": "år", "lo": 18}`).
+- `basis` (optional, for tests): acts the rule's act is made under; the catalogue's `hjemmel` gives the rest.
+
+`merges.jsonl` says which phrases mean the same: `{"kind": "who", "from": "kommunestyret", "to": "kommunen"}`, with
+`kind` one of `who`, `action`, `fact`, `qty`. Phrases are compared in lower case with spaces squashed.
+
+`tools/gen_lean.py --formal formal.jsonl --merges merges.jsonl` numbers parties, actions, facts and quantities and
+writes the D layer (`NoLaw/Kernel/Deontic.lean` says what it proves); `--findings` writes what it found:
+
+```json
+{"kind": "clash", "a": {"id": 4, "act": "...", "para": "...", "path": "...", "norm": "plikt", "who": "...",
+ "action": "...", "quote": "..."}, "b": {...}, "winner": "a", "why": "superior", "beyond_basis": true}
+```
+
+`same_para` says both rules are in one §, where a finding is almost always a rule and its exception read without it.
+`kind` is `clash` (no conduct obeys both, in a situation where both apply), `permits` (`a` allows what `b` forbids) or
+`twice`; `why` is `superior`, `cited` (the other rule's node refers to this rule's §, `--refs`), `special` or `later`, or null
+when neither rule prevails.
+
+## 10. Out of scope in v1
 
 - **Content of `vedlegg` units.** Annexes often hold EU acts or conventions as consolidated text, with
   placeholder markers such as `► M7 ◄`. Lane A records the unit rows; checks and reading skip them.

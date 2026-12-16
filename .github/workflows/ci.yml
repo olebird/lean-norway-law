@@ -38,6 +38,9 @@ jobs:
       - run: python3 tools/read/check.py --selftest
       - run: python3 tools/read/ui.py --selftest
       - run: python3 tools/ages.py --selftest
+      - run: python3 tools/deontic.py --selftest
+      - run: python3 tools/read/formal.py --selftest
+      - run: python3 tools/read/merge.py --selftest
       # Lovdata's corpus, cached per ISO week, so its API is hit about once a week
       - id: week
         run: echo "week=$(date -u +%G-W%V)" >> "$GITHUB_OUTPUT"

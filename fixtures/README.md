@@ -1,7 +1,7 @@
 # Fixtures
 
 There are seven Lovdata documents in `xml/`. `expected/` holds the `structure.jsonl` rows (SCHEMA.md 5) that a correct
-parser emits for each document's main body. Rows inside `vedlegg` units are not included (SCHEMA.md 9).
+parser emits for each document's main body. Rows inside `vedlegg` units are not included (SCHEMA.md 10).
 
 | File | Document | What it tests |
 |---|---|---|

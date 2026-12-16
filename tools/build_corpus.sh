@@ -10,4 +10,5 @@ mods S | xargs -n "$J" lake build -q
 mods F | xargs -n "$J" lake build -q
 mods R | xargs -n "$J" lake build -q
 [ -d out/lean/Corpus/N ] && mods N | xargs -n "$J" lake build -q   # rules, from gen_lean.py --rules
+[ -d out/lean/Corpus/D ] && mods D | xargs -n "$J" lake build -q   # Plan K, from gen_lean.py --formal
 lake build Corpus
