@@ -70,6 +70,7 @@ def groups(count, same_pairs):
             up[p] = up[up[p]]
             p = up[p]
         return p
+    same_pairs = [(a, b) for a, b in same_pairs if a in up and b in up]   # judged on another run's phrases
     for a, b in same_pairs:
         up[root(a)] = root(b)
     members = collections.defaultdict(list)
@@ -144,6 +145,7 @@ def selftest():
     assert g == {"kommune": ("kommunen", [("kommune", "kommunen")])}
     chain = groups({"a": 3, "b": 2, "c": 1}, [("a", "b"), ("b", "c")])
     assert chain == {"b": ("a", [("a", "b"), ("b", "c")])}   # c was never judged the same as a
+    assert groups({"a": 1}, [("a", "zz")]) == {}               # a pair from another ministry's judging
     print("merge selftest: ok")
 
 
