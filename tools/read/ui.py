@@ -71,7 +71,12 @@ def key_info(key):
         with urllib.request.urlopen(req, timeout=10) as r:
             d = json.load(r).get("data", {})
     except urllib.error.HTTPError as e:
-        raise ValueError("OpenRouter rejected this key" if e.code in (401, 403) else f"OpenRouter answered {e.code}")
+        try:
+            why = json.loads(e.read().decode("utf-8", "replace")).get("error", {}).get("message") or ""
+        except (ValueError, AttributeError, OSError):
+            why = ""
+        head = "OpenRouter rejected this key" if e.code in (401, 403) else f"OpenRouter answered {e.code}"
+        raise ValueError(f"{head}: {why.rstrip('.')}" if why else head)
     except (urllib.error.URLError, OSError, ValueError) as e:  # network down, TLS, dropped connection, non-JSON answer
         raise ValueError(f"Could not reach OpenRouter ({getattr(e, 'reason', e)})")
     return {k: d.get(k) for k in ("label", "usage", "usage_daily", "limit", "limit_remaining", "limit_reset",
